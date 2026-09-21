@@ -5,6 +5,7 @@ import { ChatCanvas } from './components/ChatCanvas';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { RequestHistory } from './components/RequestHistory';
 import { ProviderStatusGrid } from './components/ProviderStatusGrid';
+import { ConnectKeysModal } from './components/ConnectKeysModal';
 import { routeTask, getProviderStatus, getAnalytics, getRequests } from './services/api';
 import { RouteResponse, ProviderStatus, AnalyticsOverview, RequestHistoryItem } from './types';
 import { AlertCircle } from 'lucide-react';
@@ -17,6 +18,7 @@ export const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [routingMode, setRoutingMode] = useState('');
   const [simulateFailure, setSimulateFailure] = useState(false);
+  const [connectKeysOpen, setConnectKeysOpen] = useState(false);
 
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsOverview | null>(null);
@@ -138,6 +140,7 @@ export const App: React.FC = () => {
           simulateFailure={simulateFailure}
           setSimulateFailure={setSimulateFailure}
           onRefreshData={loadData}
+          onOpenConnectKeys={() => setConnectKeysOpen(true)}
         />
 
         {/* Global Error Alert */}
@@ -187,6 +190,13 @@ export const App: React.FC = () => {
           )}
         </main>
       </div>
+
+      {/* Connect Real AI API Keys Modal */}
+      <ConnectKeysModal
+        isOpen={connectKeysOpen}
+        onClose={() => setConnectKeysOpen(false)}
+        onKeysUpdated={loadData}
+      />
     </div>
   );
 };

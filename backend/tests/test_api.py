@@ -93,3 +93,16 @@ async def test_providers_status_endpoint(async_client: AsyncClient):
     data = response.json()
     assert "providers" in data
     assert any(p["name"] == "mock" for p in data["providers"])
+
+
+@pytest.mark.asyncio
+async def test_configure_provider_endpoint(async_client: AsyncClient):
+    # Test configuring groq provider with test key
+    response = await async_client.post(
+        "/api/v1/providers/configure",
+        json={"provider": "groq", "api_key": "gsk_test123456789"}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "configured"
+    assert data["provider"] == "groq"

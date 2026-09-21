@@ -32,6 +32,15 @@ class ProviderRegistry:
     def get_all_providers(self) -> Dict[str, ModelProvider]:
         return self._providers
 
+    def configure_provider(self, name: str, api_key: str) -> bool:
+        clean_name = name.lower().strip()
+        if clean_name in self._providers:
+            provider = self._providers[clean_name]
+            if hasattr(provider, "api_key"):
+                provider.api_key = api_key.strip()
+                return True
+        return False
+
     def get_provider_statuses(self) -> ProvidersStatusResponse:
         statuses: List[ProviderStatus] = []
 

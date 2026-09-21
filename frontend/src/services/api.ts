@@ -93,3 +93,16 @@ export async function checkHealth(): Promise<any> {
   const response = await fetch(`${API_BASE}/health`);
   return response.json();
 }
+
+export async function configureProvider(provider: string, apiKey: string): Promise<any> {
+  const response = await fetch(`${API_BASE}/providers/configure`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider, api_key: apiKey }),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: 'Failed to configure provider' }));
+    throw new Error(err.detail || 'Failed to configure provider');
+  }
+  return response.json();
+}

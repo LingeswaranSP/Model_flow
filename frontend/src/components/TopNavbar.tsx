@@ -10,6 +10,7 @@ import {
   Layers,
   Check,
   Globe,
+  KeyRound,
 } from 'lucide-react';
 
 interface TopNavbarProps {
@@ -19,6 +20,7 @@ interface TopNavbarProps {
   simulateFailure: boolean;
   setSimulateFailure: (sim: boolean) => void;
   onRefreshData: () => void;
+  onOpenConnectKeys: () => void;
 }
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({
@@ -28,6 +30,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   simulateFailure,
   setSimulateFailure,
   onRefreshData,
+  onOpenConnectKeys,
 }) => {
   const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
 
@@ -159,6 +162,17 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           <span className="hidden sm:inline font-medium">Test Failover</span>
           <span className="sm:hidden font-medium">Failover</span>
         </label>
+
+        {/* Connect API Keys Button */}
+        <button
+          onClick={onOpenConnectKeys}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 hover:text-white text-xs font-semibold transition-all shadow-sm"
+          title="Connect free Google Gemini, Groq, or OpenRouter keys"
+        >
+          <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
+          <span className="hidden sm:inline">Connect Real AI</span>
+          <span className="sm:hidden">Keys</span>
+        </button>
 
         {/* Sync Data */}
         <button
