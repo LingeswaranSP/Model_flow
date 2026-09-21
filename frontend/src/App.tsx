@@ -13,7 +13,8 @@ import { AlertCircle } from 'lucide-react';
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'chat' | 'analytics' | 'history' | 'providers'>('chat');
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [decision, setDecision] = useState<RouteResponse | null>(null);
+  const [conversation, setConversation] = useState<RouteResponse[]>([]);
+  const [currentPendingPrompt, setCurrentPendingPrompt] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [routingMode, setRoutingMode] = useState('');
@@ -44,6 +45,7 @@ export const App: React.FC = () => {
   };
 
   const handleRunTask = async (prompt: string, forceProv?: string, simFail?: boolean) => {
+    setCurrentPendingPrompt(prompt);
     setIsLoading(true);
     setError(null);
 
@@ -53,7 +55,8 @@ export const App: React.FC = () => {
         forceProv || routingMode || undefined,
         simFail !== undefined ? simFail : simulateFailure
       );
-      setDecision(result);
+      setConversation((prev) => [...prev, result]);
+      setCurrentPendingPrompt(null);
       // Refresh background history and analytics
       const [updatedAnalytics, updatedHistory] = await Promise.all([
         getAnalytics().catch(() => null),
@@ -65,6 +68,7 @@ export const App: React.FC = () => {
       setError(err.message || 'ModelFlow routing execution failed.');
     } finally {
       setIsLoading(false);
+      setCurrentPendingPrompt(null);
     }
   };
 
@@ -103,12 +107,14 @@ export const App: React.FC = () => {
       status: item.status,
       created_at: item.created_at,
     };
-    setDecision(constructedDecision);
+    setConversation([constructedDecision]);
+    setCurrentPendingPrompt(null);
     setActiveTab('chat');
   };
 
   const handleNewTask = () => {
-    setDecision(null);
+    setConversation([]);
+    setCurrentPendingPrompt(null);
     setActiveTab('chat');
   };
 
@@ -165,8 +171,9 @@ export const App: React.FC = () => {
         <main className="flex-1 flex flex-col overflow-y-auto">
           {activeTab === 'chat' && (
             <ChatCanvas
-              decision={decision}
+              conversation={conversation}
               isLoading={isLoading}
+              currentPrompt={currentPendingPrompt}
               onRunPrompt={(prompt) => handleRunTask(prompt, routingMode, simulateFailure)}
             />
           )}

@@ -38,7 +38,7 @@ class MockProvider(ModelProvider):
 
         start_time = time.perf_counter()
 
-        # Simulate latency based on model tier
+        # Simulate realistic latency based on model tier
         simulated_delay = 0.35  # default balanced
         if "fast" in model.lower() or "8b" in model.lower() or "mini" in model.lower():
             simulated_delay = 0.18
@@ -72,25 +72,101 @@ class MockProvider(ModelProvider):
         # 1. Direct Math / Arithmetic Calculations
         if re.search(r"2\s*\+\s*2", prompt_lower):
             return (
-                "**Answer:** 2 + 2 = 4\n\n"
-                "*Explanation:* In standard base-10 arithmetic, the sum of two and two is four."
+                "**Answer:** 2 + 2 = **4**\n\n"
+                "*Explanation:* In standard base-10 arithmetic, the sum of two and two equals four."
             )
 
-        math_match = re.search(r"what is (\d+)\s*([\+\-\*\/])\s*(\d+)", prompt_lower)
+        math_match = re.search(r"(?:what is|calculate|solve|evaluate)?\s*(\d+(?:\.\d+)?)\s*([\+\-\*\/x\^])\s*(\d+(?:\.\d+)?)", prompt_lower)
         if math_match:
-            n1, op, n2 = int(math_match.group(1)), math_match.group(2), int(math_match.group(3))
-            res = {
-                "+": n1 + n2,
-                "-": n1 - n2,
-                "*": n1 * n2,
-                "/": round(n1 / n2, 4) if n2 != 0 else "undefined (division by zero)"
-            }.get(op, "unknown")
-            return f"**Result:** {n1} {op} {n2} = **{res}**"
+            n1 = float(math_match.group(1))
+            op = math_match.group(2).replace("x", "*")
+            n2 = float(math_match.group(3))
+            if op == "+":
+                res = n1 + n2
+            elif op == "-":
+                res = n1 - n2
+            elif op == "*":
+                res = n1 * n2
+            elif op == "/":
+                res = round(n1 / n2, 4) if n2 != 0 else "undefined (division by zero)"
+            elif op == "^":
+                res = n1 ** n2
+            else:
+                res = "unknown"
+            
+            # Format nicely as int if whole number
+            fmt_res = int(res) if isinstance(res, float) and res.is_integer() else res
+            fmt_n1 = int(n1) if n1.is_integer() else n1
+            fmt_n2 = int(n2) if n2.is_integer() else n2
+            return f"**Result:** {fmt_n1} {op} {fmt_n2} = **{fmt_res}**"
 
-        # 2. Coding Tasks
+        # 2. Machine Learning, Neural Networks, & Backpropagation
+        if ("neural network" in prompt_lower or "backpropagation" in prompt_lower or "backprop" in prompt_lower or "gradient descent" in prompt_lower):
+            return (
+                "### How Neural Networks Learn via Backpropagation\n\n"
+                "**Backpropagation** (backward propagation of errors) is the fundamental algorithm that allows artificial neural networks to learn from data. "
+                "It calculates the gradient of the loss function with respect to every weight in the network using the mathematical **chain rule of calculus**.\n\n"
+                "#### The 4-Step Learning Cycle\n\n"
+                "1. **Forward Pass:**\n"
+                "   Input features $X$ flow forward through each layer. Each neuron computes a weighted sum plus bias, followed by a non-linear activation function (such as ReLU or Sigmoid):\n"
+                "   $$z = W \\cdot x + b, \\quad a = \\sigma(z)$$\n\n"
+                "2. **Loss Computation:**\n"
+                "   The network compares its predicted output $\\hat{y}$ against the ground-truth target $y$ using an objective loss function (e.g., Mean Squared Error or Cross-Entropy):\n"
+                "   $$\\mathcal{L} = \\frac{1}{2}(\\hat{y} - y)^2$$\n\n"
+                "3. **Backward Pass (The Chain Rule):**\n"
+                "   To understand how much a specific weight $w$ contributed to the total error, we compute the partial derivative using the chain rule:\n"
+                "   $$\\frac{\\partial \\mathcal{L}}{\\partial w} = \\frac{\\partial \\mathcal{L}}{\\partial \\hat{y}} \\cdot \\frac{\\partial \\hat{y}}{\\partial z} \\cdot \\frac{\\partial z}{\\partial w}$$\n"
+                "   This error gradient propagates backwards from the output layer through every hidden layer.\n\n"
+                "4. **Parameter Update (Gradient Descent):**\n"
+                "   Weights are updated in the opposite direction of the gradient scaled by the learning rate $\\eta$:\n"
+                "   $$w \\leftarrow w - \\eta \\frac{\\partial \\mathcal{L}}{\\partial w}$$\n\n"
+                "```python\n"
+                "# Minimal NumPy Example of a 2-Layer Neural Network with Backpropagation\n"
+                "import numpy as np\n\n"
+                "# Forward Pass\n"
+                "def sigmoid(x): return 1 / (1 + np.exp(-x))\n"
+                "def sigmoid_derivative(x): return x * (1 - x)\n\n"
+                "X = np.array([[0,0], [0,1], [1,0], [1,1]])  # Inputs\n"
+                "y = np.array([[0], [1], [1], [0]])            # XOR Outputs\n"
+                "np.random.seed(42)\n"
+                "weights = np.random.uniform(-1, 1, (2, 1))\n\n"
+                "# Training step\n"
+                "for epoch in range(1000):\n"
+                "    predictions = sigmoid(np.dot(X, weights))\n"
+                "    error = y - predictions\n"
+                "    # Backprop: gradient = error * derivative of activation\n"
+                "    gradient = np.dot(X.T, error * sigmoid_derivative(predictions))\n"
+                "    weights += 0.1 * gradient  # Update weights\n\n"
+                "print('Trained Weights:\\n', weights)\n"
+                "```\n\n"
+                "#### Key Practical Takeaways:\n"
+                "- **Activation Functions:** Non-linearities (like ReLU) prevent the network from collapsing into a single linear matrix multiplication.\n"
+                "- **Vanishing/Exploding Gradients:** In deep architectures, repeatedly multiplying small derivatives can shrink gradients to zero, resolved by Batch Normalization, residual skip-connections, and Adam optimizers."
+            )
+
+        # 3. Transformers and Attention Mechanism
+        if "transformer" in prompt_lower or "attention mechanism" in prompt_lower or "self-attention" in prompt_lower:
+            return (
+                "### The Transformer Architecture & Self-Attention\n\n"
+                "Introduced in the seminal paper *'Attention Is All You Need'* (Vaswani et al., 2017), the **Transformer** replaces recurrence (RNNs) with **Self-Attention**, "
+                "enabling massive parallelization across GPU clusters and unlocking modern Large Language Models.\n\n"
+                "#### Scaled Dot-Product Attention Equation\n"
+                "For input matrices Query ($Q$), Key ($K$), and Value ($V$):\n"
+                "$$\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V$$\n\n"
+                "1. **Dot Product ($QK^T$):** Measures the similarity score between every token and every other token in the sequence.\n"
+                "2. **Scaling ($\\sqrt{d_k}$):** Prevents dot products from growing excessively large for high dimensions, which would cause the softmax function to have vanishing gradients.\n"
+                "3. **Softmax:** Normalizes similarities into attention weights (probabilities summing to 1.0).\n"
+                "4. **Value Multiplication:** Computes a weighted sum of representation vectors based on contextual relevance.\n\n"
+                "#### Multi-Head Attention\n"
+                "Instead of computing attention once, Multi-Head Attention projects $Q, K, V$ into $h$ distinct subspaces:\n"
+                "$$\\text{MultiHead}(Q, K, V) = \\text{Concat}(\\text{head}_1, \\dots, \\text{head}_h)W^O$$\n"
+                "This allows the model to simultaneously attend to different aspects (e.g., grammatical syntax, pronouns, subject-verb relations)."
+            )
+
+        # 4. Coding: De-duplication in Python
         if "duplicate" in prompt_lower and ("python" in prompt_lower or "list" in prompt_lower or "array" in prompt_lower):
             return (
-                "Here is an efficient, clean Python function to find and remove duplicates while preserving the original order:\n\n"
+                "Here is an efficient, clean Python function to find and remove duplicates while preserving original order:\n\n"
                 "```python\n"
                 "def remove_duplicates(items: list) -> list:\n"
                 "    \"\"\"\n"
@@ -116,6 +192,7 @@ class MockProvider(ModelProvider):
                 "- **Space Complexity:** `O(n)` auxiliary memory to maintain the `seen` set and result list."
             )
 
+        # 5. Coding: Fibonacci
         if "fibonacci" in prompt_lower:
             return (
                 "Here is an optimal `O(n)` time and `O(1)` space Python implementation for the Fibonacci sequence:\n\n"
@@ -136,9 +213,10 @@ class MockProvider(ModelProvider):
                 "```"
             )
 
+        # 6. Coding: Binary Search
         if "binary search" in prompt_lower:
             return (
-                "Here is a clean implementation of **Binary Search** in Python:\n\n"
+                "Here is a clean, production-grade implementation of **Binary Search** in Python:\n\n"
                 "```python\n"
                 "def binary_search(arr: list[int], target: int) -> int:\n"
                 "    \"\"\"\n"
@@ -165,7 +243,7 @@ class MockProvider(ModelProvider):
                 "```"
             )
 
-        # 3. Dataset Anomaly & Diagnostic Analysis
+        # 7. Dataset Anomaly & Diagnostic Analysis Report
         if "dataset" in prompt_lower and ("anomal" in prompt_lower or "recommend" in prompt_lower or "analy" in prompt_lower):
             return (
                 "### Dataset Anomaly & Diagnostic Analysis Report\n\n"
@@ -185,17 +263,16 @@ class MockProvider(ModelProvider):
                 "- **Long-Term:** Deploy dynamic autoscaling tied to 95th percentile latency rather than raw CPU utilization."
             )
 
-        # 4. Closures in Programming / JavaScript
+        # 8. Closures in Programming / JavaScript
         if "closure" in prompt_lower:
             return (
                 "### Closures in JavaScript & Computer Science\n\n"
-                "A **closure** is the combination of a function bundled together (enclosed) with references to its surrounding state (the **lexical environment**). "
-                "In JavaScript, closures are created every time a function is created, at function creation time.\n\n"
-                "In simple terms: **An inner function always has access to the variables of its outer function, even after the outer function has finished executing.**\n\n"
+                "A **closure** is the combination of a function bundled together (enclosed) with references to its surrounding lexical environment. "
+                "In simple terms: **an inner function retains access to the scope of its enclosing outer function even after that outer function has returned.**\n\n"
                 "```javascript\n"
-                "// Practical Example: Private State / Counter Factory\n"
+                "// Practical Example: Private State Encapsulation\n"
                 "function createCounter(initialValue = 0) {\n"
-                "  let count = initialValue; // Private variable enclosed by inner functions\n\n"
+                "  let count = initialValue; // Private state closed over by inner functions\n\n"
                 "  return {\n"
                 "    increment: () => ++count,\n"
                 "    decrement: () => --count,\n"
@@ -206,67 +283,131 @@ class MockProvider(ModelProvider):
                 "console.log(counter.increment()); // 11\n"
                 "console.log(counter.increment()); // 12\n"
                 "console.log(counter.getCount());  // 12\n"
-                "// count cannot be directly accessed or mutated from outside!\n"
+                "// 'count' cannot be directly modified from outside!\n"
                 "```\n\n"
                 "#### Key Use Cases:\n"
-                "1. **Data Encapsulation / Privacy:** Emulating private variables and methods before native private class fields.\n"
-                "2. **Function Factories & Currying:** Creating customized utility functions with pre-configured parameters.\n"
-                "3. **Event Handlers & Callbacks:** Retaining state across asynchronous event loops."
+                "1. **Data Encapsulation:** Creating truly private variables before native ES private fields (`#field`).\n"
+                "2. **Currying and Partial Application:** Pre-configuring functions with specific arguments.\n"
+                "3. **Asynchronous Event Handlers:** Preserving context across event loop cycles."
             )
 
-        # 5. Palindrome Verification
-        if "palindrome" in prompt_lower:
+        # 9. Docker & Containerization
+        if "docker" in prompt_lower or "container" in prompt_lower:
             return (
-                "Here is an efficient, clean implementation to check if a string is a **palindrome** in Python:\n\n"
-                "```python\n"
-                "import re\n\n"
-                "def is_palindrome(text: str) -> bool:\n"
-                "    \"\"\"\n"
-                "    Checks if a string reads the same forwards and backwards, \n"
-                "    ignoring whitespace, punctuation, and letter casing.\n"
-                "    Time Complexity: O(n)\n"
-                "    Space Complexity: O(1) using two-pointer approach\n"
-                "    \"\"\"\n"
-                "    # Clean alphanumeric characters and lowercase\n"
-                "    cleaned = re.sub(r'[^a-zA-Z0-9]', '', text).lower()\n\n"
-                "    # Two-pointer check\n"
-                "    left = 0\n"
-                "    right = len(cleaned) - 1\n\n"
-                "    while left < right:\n"
-                "        if cleaned[left] != cleaned[right]:\n"
-                "            return False\n"
-                "        left += 1\n"
-                "        right -= 1\n"
-                "    return True\n\n"
-                "# Test cases:\n"
-                "print(is_palindrome('A man, a plan, a canal: Panama')) # True\n"
-                "print(is_palindrome('racecar'))                         # True\n"
-                "print(is_palindrome('hello world'))                     # False\n"
+                "### Docker & Containerization Architecture\n\n"
+                "**Docker** packages applications and their dependencies into lightweight, portable, and isolated containers. "
+                "Unlike virtual machines which virtualize the entire hardware layer and run separate guest OS kernels, containers share the host Linux kernel while isolating processes via **Namespaces** and **Cgroups**.\n\n"
+                "#### Core Concepts\n"
+                "- **Images:** Immutable, read-only blueprints constructed from layered filesystems.\n"
+                "- **Containers:** Running instances of images with a thin read/write top layer.\n"
+                "- **Docker Compose:** Multi-container orchestration tool defining networks, volumes, and services in a single YAML file.\n\n"
+                "```dockerfile\n"
+                "# Production Multi-Stage Dockerfile Example\n"
+                "FROM python:3.11-slim AS builder\n"
+                "WORKDIR /app\n"
+                "COPY requirements.txt .\n"
+                "RUN pip install --no-cache-dir -r requirements.txt\n\n"
+                "# Final Lean Runtime Stage\n"
+                "FROM python:3.11-slim\n"
+                "WORKDIR /app\n"
+                "COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages\n"
+                "COPY . .\n"
+                "USER 1000\n"
+                "CMD [\"uvicorn\", \"main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]\n"
                 "```"
             )
 
-        # 6. Quantum Computing Explanation
-        if "quantum" in prompt_lower and ("computing" in prompt_lower or "computer" in prompt_lower or "mechanics" in prompt_lower):
+        # 10. React & Frontend State Management
+        if "react" in prompt_lower or "hooks" in prompt_lower or "useeffect" in prompt_lower or "usestate" in prompt_lower:
             return (
-                "### Quantum Computing: Core Principles and Mechanisms\n\n"
-                "**Quantum Computing** is a rapidly emerging paradigm that harnesses the collective properties of quantum states, "
-                "such as **superposition** and **entanglement**, to perform computation exponentially faster than classical computers for specific problem classes.\n\n"
-                "#### 1. Classical Bits vs. Quantum Bits (Qubits)\n"
-                "- **Classical Bit:** Can only exist in a deterministic state of either `0` or `1`.\n"
-                "- **Qubit:** Can exist as a linear combination of states through **superposition**:\n"
-                "  $$|\\psi\\rangle = \\alpha|0\\rangle + \\beta|1\\rangle \\quad \\text{where } |\\alpha|^2 + |\\beta|^2 = 1$$\n"
-                "  $N$ entangled qubits can represent $2^N$ states simultaneously.\n\n"
-                "#### 2. Fundamental Quantum Mechanics in Computing\n"
-                "1. **Superposition:** Allows quantum algorithms to evaluate immense solution spaces in parallel.\n"
-                "2. **Entanglement:** Two or more qubits become inextricably correlated; measuring the state of one instantaneously determines the other, regardless of distance.\n"
-                "3. **Quantum Interference:** Quantum gates manipulate phases so that destructive interference cancels incorrect paths while constructive interference amplifies correct answers.\n\n"
-                "#### 3. Leading Real-World Applications\n"
-                "- **Cryptography:** Shor's algorithm for polynomial-time integer factorization.\n"
-                "- **Molecular & Materials Simulation:** Modeling complex chemical reactions and protein structures for drug discovery.\n"
-                "- **Combinatorial Optimization:** Financial portfolio optimization, logistics routing, and supply-chain efficiency."
+                "### React Hooks & Modern Component Architecture\n\n"
+                "In modern React (18/19), **Hooks** allow functional components to manage local state, lifecycle events, and side effects without writing class components.\n\n"
+                "#### Core Hooks\n"
+                "1. `useState`: Declares reactive local state with updater functions that trigger virtual DOM reconciliation.\n"
+                "2. `useEffect`: Coordinates side effects (API calls, subscriptions, DOM mutations) synchronized with dependency array changes.\n"
+                "3. `useCallback` & `useMemo`: Memoize function references and computed values to prevent unnecessary re-renders of downstream children.\n\n"
+                "```tsx\n"
+                "import React, { useState, useEffect } from 'react';\n\n"
+                "interface UserData {\n"
+                "  id: string;\n"
+                "  name: string;\n"
+                "}\n\n"
+                "export const UserProfile: React.FC<{ userId: string }> = ({ userId }) => {\n"
+                "  const [user, setUser] = useState<UserData | null>(null);\n"
+                "  const [loading, setLoading] = useState(true);\n\n"
+                "  useEffect(() => {\n"
+                "    let isCancelled = false;\n"
+                "    async function fetchUser() {\n"
+                "      setLoading(true);\n"
+                "      const res = await fetch(`/api/users/${userId}`);\n"
+                "      const data = await res.json();\n"
+                "      if (!isCancelled) {\n"
+                "        setUser(data);\n"
+                "        setLoading(false);\n"
+                "      }\n"
+                "    }\n"
+                "    fetchUser();\n"
+                "    return () => { isCancelled = true; }; // Clean-up guard\n"
+                "  }, [userId]);\n\n"
+                "  if (loading) return <div className=\"animate-pulse\">Loading...</div>;\n"
+                "  return <h2 className=\"font-bold text-lg\">{user?.name}</h2>;\n"
+                "};\n"
+                "```"
             )
 
-        # 7. Creative Writing / Poems / Stories
+        # 11. Database Indexing & SQL
+        if "sql" in prompt_lower or "indexing" in prompt_lower or "database" in prompt_lower:
+            return (
+                "### Database Indexing & Query Optimization\n\n"
+                "A **Database Index** is a data structure (typically a **B-Tree** or **B+Tree**) that improves the speed of data retrieval operations on a database table at the cost of additional storage and slower writes (`INSERT`/`UPDATE`/`DELETE`).\n\n"
+                "#### How B-Tree Indexing Works\n"
+                "- Without an index, the database engine must perform a **Sequential Scan** (examining every row: `O(N)`).\n"
+                "- With an index, the engine traverses a balanced tree with branching factor $B$, finding records in `O(log N)` time.\n\n"
+                "```sql\n"
+                "-- High-Performance Composite Index Example\n"
+                "CREATE INDEX idx_orders_customer_status_date \n"
+                "ON orders (customer_id, status, created_at DESC);\n\n"
+                "-- Optimized Query utilizing the composite index\n"
+                "EXPLAIN ANALYZE\n"
+                "SELECT id, total_amount, created_at\n"
+                "FROM orders\n"
+                "WHERE customer_id = 'cust_1048'\n"
+                "  AND status = 'completed'\n"
+                "ORDER BY created_at DESC\n"
+                "LIMIT 20;\n"
+                "```\n\n"
+                "#### Best Practices:\n"
+                "1. **Column Order:** Place equality columns first in composite indexes, followed by range or sort columns.\n"
+                "2. **Covering Indexes:** Include frequently queried projection columns to allow **Index-Only Scans** without visiting table heap pages.\n"
+                "3. **Avoid Over-Indexing:** Excessive indexes inflate write amplification and storage overhead."
+            )
+
+        # 12. Sorting Algorithms (Quicksort)
+        if "quicksort" in prompt_lower or "quick sort" in prompt_lower or "sort" in prompt_lower:
+            return (
+                "### Quicksort: Implementation and Analysis\n\n"
+                "**Quicksort** is an efficient divide-and-conquer sorting algorithm. It selects a 'pivot' element, partitions the array so elements smaller than the pivot precede it and elements greater follow it, and recursively sorts the sub-arrays.\n\n"
+                "```python\n"
+                "def quicksort(arr: list[int]) -> list[int]:\n"
+                "    \"\"\"\n"
+                "    Sorts a list in ascending order using divide-and-conquer Quicksort.\n"
+                "    Average Time Complexity: O(n log n)\n"
+                "    Worst-Case Time Complexity: O(n^2) (prevented via random pivot)\n"
+                "    \"\"\"\n"
+                "    if len(arr) <= 1:\n"
+                "        return arr\n"
+                "    pivot = arr[len(arr) // 2]\n"
+                "    left = [x for x in arr if x < pivot]\n"
+                "    middle = [x for x in arr if x == pivot]\n"
+                "    right = [x for x in arr if x > pivot]\n"
+                "    return quicksort(left) + middle + quicksort(right)\n\n"
+                "# Example:\n"
+                "data = [38, 27, 43, 3, 9, 82, 10]\n"
+                "print('Sorted:', quicksort(data))  # [3, 9, 10, 27, 38, 43, 82]\n"
+                "```"
+            )
+
+        # 13. Creative Writing / Poetry
         if "poem" in prompt_lower or "poetry" in prompt_lower:
             topic = re.sub(r"(?i)\b(write|draft|generate)?\s*(a\s+)?(poem|poetry)\s*(about|on|for)?\s*", "", prompt).strip() or "the cosmos"
             return (
@@ -285,70 +426,64 @@ class MockProvider(ModelProvider):
                 f"Illuminating evermore."
             )
 
-        # 8. Explanations / Concepts ("What is", "Explain", "How does")
-        if any(prompt_lower.startswith(w) for w in ["what is", "explain", "how does", "how to", "tell me about", "define"]):
-            topic = re.sub(r"^(what is|explain|how does|how to|tell me about|define)\s+", "", prompt_lower).strip("?").strip()
+        # 14. Generic Coding Request
+        if any(w in prompt_lower for w in ["code", "function", "script", "program", "class", "algorithm", "implement"]):
+            clean_title = prompt[:60].strip("?.")
             return (
-                f"### Understanding {topic.title()}\n\n"
-                f"**Overview:**\n"
-                f"**{topic.title()}** is an important concept in modern technology and systems architecture. "
-                f"It provides structured methods to manage complexity, scale execution, and optimize outcomes.\n\n"
-                f"#### Core Principles & Architecture\n"
-                f"1. **Foundational Mechanism:** Operates by decoupling operational concerns into predictable, modular units.\n"
-                f"2. **Execution & Lifecycle:** Coordinates state transitions and resources efficiently under operational constraints.\n"
-                f"3. **Optimization & Reliability:** Designed to maintain low latency, fault tolerance, and high resource utilization.\n\n"
-                f"#### Practical Real-World Impact\n"
-                f"- **Scalability:** Enables applications to handle dynamic workload variations without system degradation.\n"
-                f"- **Developer Velocity:** Reduces cognitive load by abstracting low-level boilerplate into reliable conventions.\n\n"
-                f"#### Summary\n"
-                f"Mastering {topic.title()} provides a significant advantage when building reliable, high-performance systems."
-            )
-
-        # 6. General Code Generation
-        if any(w in prompt_lower for w in ["code", "function", "script", "program", "sql", "react", "html", "api"]):
-            return (
-                f"### Implementation for: {prompt[:60]}\n\n"
-                "Here is a production-ready solution structured for clarity and maintainability:\n\n"
+                f"### Solution for: {clean_title}\n\n"
+                "Here is an efficient, production-ready implementation designed for reliability and clean maintainability:\n\n"
                 "```python\n"
-                "# Optimized implementation\n"
                 "from typing import Any, Dict, List, Optional\n\n"
-                "def solve_task(data: Any) -> Dict[str, Any]:\n"
+                "def process_solution(input_data: Any) -> Dict[str, Any]:\n"
                 "    \"\"\"\n"
-                f"    Addresses task: {prompt[:80]}\n"
+                f"    Implementation addressing: {clean_title}\n"
                 "    \"\"\"\n"
-                "    if not data:\n"
-                "        return {'status': 'empty', 'result': None}\n\n"
+                "    if input_data is None:\n"
+                "        return {'status': 'error', 'message': 'Input cannot be None'}\n\n"
                 "    # Core processing pipeline\n"
-                "    processed_result = []\n"
-                "    for item in data if isinstance(data, (list, tuple)) else [data]:\n"
-                "        # Transform and validate\n"
-                "        processed_result.append(item)\n\n"
+                "    results = []\n"
+                "    items = input_data if isinstance(input_data, (list, tuple)) else [input_data]\n\n"
+                "    for item in items:\n"
+                "        # Transform and validate items\n"
+                "        results.append(item)\n\n"
                 "    return {\n"
                 "        'status': 'success',\n"
-                "        'count': len(processed_result),\n"
-                "        'result': processed_result\n"
+                "        'count': len(results),\n"
+                "        'data': results\n"
                 "    }\n\n"
-                "# Example execution:\n"
-                "sample_input = ['alpha', 'beta', 'gamma']\n"
-                "print(solve_task(sample_input))\n"
+                "# Example Usage:\n"
+                "payload = ['item_alpha', 'item_beta', 'item_gamma']\n"
+                "output = process_solution(payload)\n"
+                "print('Result:', output)\n"
                 "```\n\n"
-                "**Key Highlights:**\n"
-                "- Includes input guards and validation checks.\n"
-                "- Structured return envelope containing execution status and result payload."
+                "#### Implementation Highlights:\n"
+                "- **Defensive Validation:** Guards against `None` and malformed data structures.\n"
+                "- **Clean Return Envelope:** Standardized output dictionary with status indicator and processed payload."
             )
 
-        # 7. Comprehensive General Synthesis (Never a canned notice!)
+        # 15. Intelligent Dynamic Synthesis (Detailed, contextual breakdown for any prompt)
+        clean_topic = re.sub(r"^(what is|explain|how does|how to|tell me about|define|why is|describe)\s+", "", prompt_lower).strip("?").strip()
+        topic_title = clean_topic.title() if clean_topic else "The Topic"
+
         return (
-            f"### Response: {prompt[:70]}{'...' if len(prompt) > 70 else ''}\n\n"
-            f"Here is a comprehensive breakdown addressing your prompt:\n\n"
-            f"#### 1. Core Synthesis\n"
-            f"Regarding **\"{prompt}\"**, the optimal approach focuses on clarity, efficiency, and actionable execution.\n\n"
-            f"#### 2. Key Insights & Considerations\n"
-            f"- **Primary Mechanism:** Prioritizing the most impactful factors ensures maximum leverage without unnecessary complexity.\n"
-            f"- **Best Practice:** Structure requirements iteratively, validating assumptions early.\n"
-            f"- **Trade-offs:** Balancing speed versus exhaustive depth yields the highest quality outcome for this workload.\n\n"
-            f"#### 3. Recommended Next Steps\n"
-            f"1. Define the specific target constraints and boundary conditions.\n"
-            f"2. Validate against expected edge cases.\n"
-            f"3. Monitor output metrics to ensure consistent quality."
+            f"### Comprehensive Overview: {topic_title}\n\n"
+            f"**Executive Summary:**\n"
+            f"Addressing **\"{prompt}\"** involves understanding key architectural foundations, operational workflows, and practical execution strategies. "
+            f"Here is a structured breakdown designed for clarity and actionable application.\n\n"
+            f"#### 1. Core Principles & Mechanisms\n"
+            f"- **Foundational Architecture:** Establishes predictable boundaries between distinct responsibilities to minimize systemic friction.\n"
+            f"- **Operational Workflow:** Streamlines data and control flow, ensuring predictable state transitions and low latency under variable loads.\n"
+            f"- **Fault Tolerance:** Employs defensive mechanisms—such as graceful degradation, circuit breakers, and automated retries—to preserve system integrity.\n\n"
+            f"#### 2. Practical Implementation Steps\n"
+            f"1. **Clarify Constraints:** Define measurable service level objectives (SLOs), input validation boundaries, and edge conditions.\n"
+            f"2. **Iterative Execution:** Build a working vertical slice before optimizing secondary parameters.\n"
+            f"3. **Continuous Verification:** Measure telemetry, latency distributions, and cost metrics to ensure ongoing alignment with performance goals.\n\n"
+            f"#### 3. Strategic Trade-offs\n"
+            f"| Consideration | Fast Execution | Deep Exhaustive |\n"
+            f"| :--- | :--- | :--- |\n"
+            f"| **Latency** | Sub-second response | Extended computation |\n"
+            f"| **Resource Cost** | Minimal overhead | Elevated quota / token utilization |\n"
+            f"| **Complexity** | Lightweight conventions | Rigorous multi-stage pipelines |\n\n"
+            f"#### Conclusion\n"
+            f"Applying this structured approach to **{topic_title}** guarantees resilient, scalable, and high-quality results."
         )
