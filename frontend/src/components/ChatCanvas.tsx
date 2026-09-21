@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronUp,
   AlertTriangle,
+  BrainCircuit,
 } from 'lucide-react';
 import { RouteResponse } from '../types';
 import { ModelComparisonTable } from './ModelComparisonTable';
@@ -152,119 +153,74 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
       {hasMessages && (
         <div className="space-y-8 py-4 animate-in fade-in duration-200">
           {conversation.map((turn, index) => {
-            const isMatrixOpen = Boolean(openMatrices[turn.request_id || index]);
-            const isCopied = copiedId === (turn.request_id || index.toString());
+            const turnKey = turn.request_id || index.toString();
+            const isMatrixOpen = Boolean(openMatrices[turnKey]);
+            const isCopied = copiedId === turnKey;
 
             return (
-              <div key={turn.request_id || index} className="space-y-6">
+              <div key={turnKey} className="space-y-4">
                 {/* User Message Bubble */}
                 <div className="flex items-start gap-3 justify-end">
                   <div className="max-w-2xl bg-[#1f1f2e] border border-[#2e2e42] rounded-2xl px-4 py-3 text-sm text-zinc-100 shadow-sm leading-relaxed whitespace-pre-wrap font-sans">
                     {turn.prompt}
                   </div>
-                  <div className="w-8 h-8 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0 mt-0.5">
                     <User className="w-4 h-4" />
                   </div>
                 </div>
 
-                {/* ModelFlow Assistant Turn */}
+                {/* ModelFlow Assistant Response Card */}
                 <div className="flex items-start gap-3">
-                  {/* Avatar */}
+                  {/* Bot Avatar */}
                   <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center text-white shrink-0 shadow-glow-sm mt-1">
                     <Bot className="w-4 h-4" />
                   </div>
 
-                  <div className="flex-1 min-w-0 space-y-4">
-                    {/* Routing & Reasoning Inspector (OpenAI / Gemini style) */}
-                    <div className="rounded-2xl glass-panel p-4 space-y-3 shadow-md">
-                      {/* Status Bar */}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                          <span className="text-xs font-semibold text-white">
-                            Routed to <strong className="text-indigo-400 font-bold">{turn.actual_model}</strong>
-                          </span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 uppercase">
-                            {turn.actual_provider}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
-                            {turn.task_analysis.task_type.toUpperCase()}
-                          </span>
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full uppercase border ${
-                              turn.task_analysis.complexity === 'low'
-                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                                : turn.task_analysis.complexity === 'medium'
-                                ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                                : 'bg-purple-500/10 text-purple-400 border-purple-500/30'
-                            }`}
-                          >
-                            {turn.task_analysis.complexity} ({Math.round(turn.task_analysis.complexity_score * 100)}%)
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Failover Alert Banner (if applicable) */}
-                      {turn.fallback_used && (
-                        <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2.5">
-                          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                          <div>
-                            <span className="font-bold text-amber-300">Automatic Failover Triggered</span>
-                            <p className="text-[11px] text-amber-200/80 mt-0.5">{turn.fallback_reason}</p>
-                            <div className="text-[10px] font-mono text-amber-400 mt-1">
-                              Primary: {turn.selected_provider} → Failover: {turn.actual_provider}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Explainable Decision Narrative */}
-                      <div className="text-xs text-zinc-300 leading-relaxed font-sans bg-[#121219] p-3 rounded-xl border border-[#222230]">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 block mb-1">
-                          Decision Rationale
+                  {/* Unified Result & Response Container */}
+                  <div className="flex-1 min-w-0 rounded-2xl glass-panel overflow-hidden border border-[#2b2b3b] shadow-xl">
+                    {/* Header Bar: Model Badge + Routing Accordion Toggle + Copy */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#14141c] border-b border-[#242432]">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
+                        <span className="text-xs font-semibold text-white">
+                          {turn.actual_model}
                         </span>
-                        {turn.decision_reason}
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 uppercase">
+                          {turn.actual_provider}
+                        </span>
+                        {turn.latency_is_simulated && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                            Simulated
+                          </span>
+                        )}
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase border ${
+                            turn.task_analysis.complexity === 'low'
+                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                              : turn.task_analysis.complexity === 'medium'
+                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                              : 'bg-purple-500/10 text-purple-400 border-purple-500/30'
+                          }`}
+                        >
+                          {turn.task_analysis.complexity} complexity ({Math.round(turn.task_analysis.complexity_score * 100)}%)
+                        </span>
                       </div>
 
-                      {/* Expand Tradeoff Matrix Toggle */}
-                      <button
-                        onClick={() => toggleMatrix(turn.request_id || index.toString())}
-                        className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-indigo-300 transition-colors pt-1"
-                      >
-                        <span>{isMatrixOpen ? 'Hide' : 'Inspect'} Model Tradeoff Matrix ({turn.candidate_evaluations.length} evaluated)</span>
-                        {isMatrixOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </button>
-
-                      {/* Expanded Comparison Matrix */}
-                      {isMatrixOpen && (
-                        <div className="pt-2 animate-in fade-in duration-150">
-                          <ModelComparisonTable
-                            candidates={turn.candidate_evaluations}
-                            taskComplexity={turn.task_analysis.complexity}
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Generated Response Card (Claude/Gemini style) */}
-                    <div className="rounded-2xl glass-panel overflow-hidden border border-[#2b2b3b] shadow-xl">
-                      {/* Card Header */}
-                      <div className="flex items-center justify-between px-4 py-2.5 bg-[#14141c] border-b border-[#242432]">
-                        <div className="flex items-center gap-2 text-xs font-medium text-zinc-300">
-                          <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                          <span className="font-semibold text-white">{turn.actual_model}</span>
-                          {turn.latency_is_simulated && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                              Simulated
-                            </span>
-                          )}
-                        </div>
-
+                      <div className="flex items-center gap-2">
+                        {/* Routing Details Drawer Toggle */}
                         <button
-                          onClick={() => handleCopyResponse(turn.response, turn.request_id || index.toString())}
+                          onClick={() => toggleMatrix(turnKey)}
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white bg-[#1a1a26] hover:bg-[#232332] transition-colors border border-[#2a2a3a]"
+                          title="Inspect why this model was chosen"
+                        >
+                          <BrainCircuit className="w-3.5 h-3.5 text-indigo-400" />
+                          <span className="text-[11px] font-medium hidden sm:inline">Routing Details</span>
+                          {isMatrixOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
+
+                        {/* Copy Response Button */}
+                        <button
+                          onClick={() => handleCopyResponse(turn.response, turnKey)}
                           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white bg-[#1a1a26] hover:bg-[#232332] transition-colors border border-[#2a2a3a]"
                         >
                           {isCopied ? (
@@ -280,49 +236,84 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                           )}
                         </button>
                       </div>
+                    </div>
 
-                      {/* Formatted Rich Markdown Content */}
-                      <div className="p-5 text-sm text-zinc-200 leading-relaxed font-sans">
-                        <MarkdownMessage content={turn.response} />
+                    {/* Collapsible Routing & Reasoning Inspector */}
+                    {isMatrixOpen && (
+                      <div className="p-4 bg-[#101017] border-b border-[#242432] space-y-3 animate-in fade-in duration-150">
+                        {/* Failover Alert Banner (if applicable) */}
+                        {turn.fallback_used && (
+                          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2.5">
+                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                            <div>
+                              <span className="font-bold text-amber-300">Automatic Failover Triggered</span>
+                              <p className="text-[11px] text-amber-200/80 mt-0.5">{turn.fallback_reason}</p>
+                              <div className="text-[10px] font-mono text-amber-400 mt-1">
+                                Primary: {turn.selected_provider} → Failover: {turn.actual_provider}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Decision Rationale */}
+                        <div className="text-xs text-zinc-300 leading-relaxed font-sans bg-[#14141e] p-3 rounded-xl border border-[#222230]">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 block mb-1">
+                            Why this model was chosen:
+                          </span>
+                          {turn.decision_reason}
+                        </div>
+
+                        {/* Model Tradeoff Comparison Matrix */}
+                        <div className="pt-1">
+                          <ModelComparisonTable
+                            candidates={turn.candidate_evaluations}
+                            taskComplexity={turn.task_analysis.complexity}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* HERO CONTENT: Clear AI-Generated Response */}
+                    <div className="p-5 text-sm text-zinc-100 leading-relaxed font-sans bg-[#0d0d14]">
+                      <MarkdownMessage content={turn.response} />
+                    </div>
+
+                    {/* Metrics Footer Bar (Claude Workbench style) */}
+                    <div className="px-4 py-3 bg-[#111118] border-t border-[#20202c] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      <div>
+                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Direct Cost</span>
+                        <span className="font-bold text-emerald-400 text-sm">$0.00</span>
+                        <span className="text-[10px] text-zinc-400 block font-mono">
+                          Saved ${(turn.cost_savings || 0).toFixed(4)}
+                        </span>
                       </div>
 
-                      {/* Metrics Footer Bar (Claude Workbench style) */}
-                      <div className="px-4 py-3 bg-[#111118] border-t border-[#20202c] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                        <div>
-                          <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Direct Cost</span>
-                          <span className="font-bold text-emerald-400 text-sm">$0.00</span>
-                          <span className="text-[10px] text-zinc-400 block font-mono">
-                            Saved ${(turn.cost_savings || 0).toFixed(4)}
-                          </span>
-                        </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Latency</span>
+                        <span className="font-bold text-cyan-400 text-sm">
+                          {Math.round(turn.latency_ms)} ms
+                        </span>
+                        <span className="text-[10px] text-zinc-400 block">
+                          {turn.latency_is_simulated ? 'Simulated' : 'Measured'}
+                        </span>
+                      </div>
 
-                        <div>
-                          <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Latency</span>
-                          <span className="font-bold text-cyan-400 text-sm">
-                            {Math.round(turn.latency_ms)} ms
-                          </span>
-                          <span className="text-[10px] text-zinc-400 block">
-                            {turn.latency_is_simulated ? 'Simulated' : 'Measured'}
-                          </span>
-                        </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Benchmark</span>
+                        <span className="font-bold text-indigo-400 text-sm">
+                          {Math.round((turn.candidate_evaluations.find(c => c.selected)?.quality_score || 0.85) * 100)}%
+                        </span>
+                        <span className="text-[10px] text-zinc-400 block">Prototype rating</span>
+                      </div>
 
-                        <div>
-                          <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Benchmark</span>
-                          <span className="font-bold text-indigo-400 text-sm">
-                            {Math.round((turn.candidate_evaluations.find(c => c.selected)?.quality_score || 0.85) * 100)}%
-                          </span>
-                          <span className="text-[10px] text-zinc-400 block">Prototype rating</span>
-                        </div>
-
-                        <div>
-                          <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Tokens</span>
-                          <span className="font-bold text-amber-400 text-sm font-mono">
-                            {turn.input_tokens + turn.output_tokens}
-                          </span>
-                          <span className="text-[10px] text-zinc-400 block font-mono">
-                            {turn.input_tokens} in / {turn.output_tokens} out
-                          </span>
-                        </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Tokens</span>
+                        <span className="font-bold text-amber-400 text-sm font-mono">
+                          {turn.input_tokens + turn.output_tokens}
+                        </span>
+                        <span className="text-[10px] text-zinc-400 block font-mono">
+                          {turn.input_tokens} in / {turn.output_tokens} out
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -333,12 +324,12 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
           {/* Pending / Loading Turn Indicator */}
           {isLoading && currentPrompt && (
-            <div className="space-y-6 animate-in fade-in duration-150">
+            <div className="space-y-4 animate-in fade-in duration-150">
               <div className="flex items-start gap-3 justify-end">
                 <div className="max-w-2xl bg-[#1f1f2e] border border-[#2e2e42] rounded-2xl px-4 py-3 text-sm text-zinc-100 shadow-sm leading-relaxed whitespace-pre-wrap font-sans">
                   {currentPrompt}
                 </div>
-                <div className="w-8 h-8 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0 mt-0.5">
                   <User className="w-4 h-4" />
                 </div>
               </div>
@@ -347,15 +338,15 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center text-white shrink-0 shadow-glow-sm mt-1 animate-pulse">
                   <Bot className="w-4 h-4" />
                 </div>
-                <div className="flex-1 glass-panel rounded-2xl p-5 border border-indigo-500/20 space-y-3 shadow-lg">
+                <div className="flex-1 glass-panel rounded-2xl p-4 border border-indigo-500/20 space-y-2 shadow-lg">
                   <div className="flex items-center gap-2.5">
                     <div className="w-4 h-4 border-2 border-indigo-400/30 border-t-indigo-400 rounded-full animate-spin" />
                     <span className="text-xs font-semibold text-white tracking-wide">
-                      ModelFlow is analyzing task complexity and routing...
+                      ModelFlow is evaluating task complexity and routing...
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    Evaluating model tradeoffs across latency, cost, and task capability to select the optimal model.
+                    Analyzing latency, cost, and capability requirements to select the optimal model.
                   </p>
                 </div>
               </div>
@@ -393,12 +384,12 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
               onChange={handleInput}
               onKeyDown={handleKeyDown}
               placeholder="Ask anything or paste code... ModelFlow will choose the right model"
-              className="w-full bg-transparent border-0 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none font-sans max-h-44"
+              className="w-full bg-transparent border-0 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-400 focus:outline-none resize-none font-sans max-h-44"
             />
 
             <div className="flex items-center justify-between pt-1 border-t border-[#252535] px-2">
               <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-                <span className="hidden sm:inline">Press <strong className="text-zinc-400">Enter</strong> to route</span>
+                <span className="hidden sm:inline">Press <strong className="text-zinc-300">Enter</strong> to route</span>
               </div>
 
               <button
