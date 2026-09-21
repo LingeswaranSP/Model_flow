@@ -9,13 +9,10 @@ import {
   LineChart,
   Copy,
   Check,
-  ChevronDown,
-  ChevronUp,
+  DollarSign,
   AlertTriangle,
-  BrainCircuit,
 } from 'lucide-react';
 import { RouteResponse } from '../types';
-import { ModelComparisonTable } from './ModelComparisonTable';
 import { MarkdownMessage } from './MarkdownMessage';
 
 interface ChatCanvasProps {
@@ -32,7 +29,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   onRunPrompt,
 }) => {
   const [inputPrompt, setInputPrompt] = useState('');
-  const [openMatrices, setOpenMatrices] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -65,10 +61,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
-  };
-
-  const toggleMatrix = (id: string) => {
-    setOpenMatrices(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
   const handleCopyResponse = (text: string, id: string) => {
@@ -117,7 +109,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           </h1>
           <p className="text-sm text-zinc-400 max-w-lg mb-8 leading-relaxed">
             "Don't use the most powerful AI for everything. Use the right AI for everything."
-            ModelFlow dynamically routes tasks across free AI models based on complexity, speed, and cost.
+            ModelFlow dynamically routes tasks across free AI models to maximize performance and achieve 100% cost reduction.
           </p>
 
           {/* Quick Scenario Cards */}
@@ -154,7 +146,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
         <div className="space-y-8 py-4 animate-in fade-in duration-200">
           {conversation.map((turn, index) => {
             const turnKey = turn.request_id || index.toString();
-            const isMatrixOpen = Boolean(openMatrices[turnKey]);
             const isCopied = copiedId === turnKey;
 
             return (
@@ -176,52 +167,40 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                     <Bot className="w-4 h-4" />
                   </div>
 
-                  {/* Unified Result & Response Container */}
+                  {/* Clean Result Card: Model Used + Cost Reduction */}
                   <div className="flex-1 min-w-0 rounded-2xl glass-panel overflow-hidden border border-[#2b2b3b] shadow-xl">
-                    {/* Header Bar: Model Badge + Routing Accordion Toggle + Copy */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#14141c] border-b border-[#242432]">
+                    {/* Header Bar: Model Used & Cost Reduction */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#14141c] border-b border-[#242432]">
+                      {/* Left: Model Used */}
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
-                        <span className="text-xs font-semibold text-white">
-                          {turn.actual_model}
-                        </span>
+                        <span className="text-xs text-zinc-400 font-medium">Model:</span>
+                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1a1a26] border border-[#2e2e42]">
+                          <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                          <span className="text-xs font-bold text-white">
+                            {turn.actual_model}
+                          </span>
+                        </div>
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 uppercase">
                           {turn.actual_provider}
                         </span>
-                        {turn.latency_is_simulated && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                            Simulated
-                          </span>
-                        )}
-                        <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase border ${
-                            turn.task_analysis.complexity === 'low'
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                              : turn.task_analysis.complexity === 'medium'
-                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                              : 'bg-purple-500/10 text-purple-400 border-purple-500/30'
-                          }`}
-                        >
-                          {turn.task_analysis.complexity} complexity ({Math.round(turn.task_analysis.complexity_score * 100)}%)
-                        </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {/* Routing Details Drawer Toggle */}
-                        <button
-                          onClick={() => toggleMatrix(turnKey)}
-                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white bg-[#1a1a26] hover:bg-[#232332] transition-colors border border-[#2a2a3a]"
-                          title="Inspect why this model was chosen"
-                        >
-                          <BrainCircuit className="w-3.5 h-3.5 text-indigo-400" />
-                          <span className="text-[11px] font-medium hidden sm:inline">Routing Details</span>
-                          {isMatrixOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
+                      {/* Right: Cost Reduction + Copy Button */}
+                      <div className="flex items-center gap-2.5">
+                        {/* Cost Reduction Pill */}
+                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 shadow-sm">
+                          <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span>Cost: <strong className="text-white">$0.00</strong></span>
+                          <span className="text-emerald-400 font-normal">
+                            (Saved ${(turn.cost_savings || 0).toFixed(4)})
+                          </span>
+                        </div>
 
                         {/* Copy Response Button */}
                         <button
                           onClick={() => handleCopyResponse(turn.response, turnKey)}
                           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white bg-[#1a1a26] hover:bg-[#232332] transition-colors border border-[#2a2a3a]"
+                          title="Copy response"
                         >
                           {isCopied ? (
                             <>
@@ -238,81 +217,33 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       </div>
                     </div>
 
-                    {/* Collapsible Routing & Reasoning Inspector */}
-                    {isMatrixOpen && (
-                      <div className="p-4 bg-[#101017] border-b border-[#242432] space-y-3 animate-in fade-in duration-150">
-                        {/* Failover Alert Banner (if applicable) */}
-                        {turn.fallback_used && (
-                          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2.5">
-                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                            <div>
-                              <span className="font-bold text-amber-300">Automatic Failover Triggered</span>
-                              <p className="text-[11px] text-amber-200/80 mt-0.5">{turn.fallback_reason}</p>
-                              <div className="text-[10px] font-mono text-amber-400 mt-1">
-                                Primary: {turn.selected_provider} → Failover: {turn.actual_provider}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Decision Rationale */}
-                        <div className="text-xs text-zinc-300 leading-relaxed font-sans bg-[#14141e] p-3 rounded-xl border border-[#222230]">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 block mb-1">
-                            Why this model was chosen:
-                          </span>
-                          {turn.decision_reason}
-                        </div>
-
-                        {/* Model Tradeoff Comparison Matrix */}
-                        <div className="pt-1">
-                          <ModelComparisonTable
-                            candidates={turn.candidate_evaluations}
-                            taskComplexity={turn.task_analysis.complexity}
-                          />
-                        </div>
+                    {/* Failover Alert Banner (if applicable) */}
+                    {turn.fallback_used && (
+                      <div className="p-3 bg-amber-950/40 border-b border-amber-500/30 text-xs text-amber-200 flex items-center gap-2 px-4">
+                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Failover: Primary ({turn.selected_provider}) failed, automatically routed to <strong>{turn.actual_provider}</strong></span>
                       </div>
                     )}
 
                     {/* HERO CONTENT: Clear AI-Generated Response */}
-                    <div className="p-5 text-sm text-zinc-100 leading-relaxed font-sans bg-[#0d0d14]">
+                    <div className="p-5 sm:p-6 text-sm sm:text-[15px] text-zinc-100 leading-relaxed font-sans bg-[#0d0d14]">
                       <MarkdownMessage content={turn.response} />
                     </div>
 
-                    {/* Metrics Footer Bar (Claude Workbench style) */}
-                    <div className="px-4 py-3 bg-[#111118] border-t border-[#20202c] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                      <div>
-                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Direct Cost</span>
-                        <span className="font-bold text-emerald-400 text-sm">$0.00</span>
-                        <span className="text-[10px] text-zinc-400 block font-mono">
-                          Saved ${(turn.cost_savings || 0).toFixed(4)}
-                        </span>
+                    {/* Bottom Summary Bar: Model & Cost Reduction Focus */}
+                    <div className="px-4 py-2.5 bg-[#111118] border-t border-[#20202c] flex flex-wrap items-center justify-between text-xs text-zinc-400">
+                      <div className="flex items-center gap-2">
+                        <span className="text-zinc-500">Model used:</span>
+                        <span className="text-zinc-200 font-medium">{turn.actual_model}</span>
+                        <span className="text-zinc-600">•</span>
+                        <span className="text-zinc-400">{Math.round(turn.latency_ms)}ms latency</span>
                       </div>
 
-                      <div>
-                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Latency</span>
-                        <span className="font-bold text-cyan-400 text-sm">
-                          {Math.round(turn.latency_ms)} ms
-                        </span>
-                        <span className="text-[10px] text-zinc-400 block">
-                          {turn.latency_is_simulated ? 'Simulated' : 'Measured'}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Benchmark</span>
-                        <span className="font-bold text-indigo-400 text-sm">
-                          {Math.round((turn.candidate_evaluations.find(c => c.selected)?.quality_score || 0.85) * 100)}%
-                        </span>
-                        <span className="text-[10px] text-zinc-400 block">Prototype rating</span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Tokens</span>
-                        <span className="font-bold text-amber-400 text-sm font-mono">
-                          {turn.input_tokens + turn.output_tokens}
-                        </span>
-                        <span className="text-[10px] text-zinc-400 block font-mono">
-                          {turn.input_tokens} in / {turn.output_tokens} out
+                      <div className="flex items-center gap-2 text-emerald-400 font-medium">
+                        <span className="text-zinc-500">Cost reduction:</span>
+                        <span className="font-bold text-emerald-300">100% Free Tier</span>
+                        <span className="text-zinc-500 font-normal">
+                          ($0.00 actual vs ${(turn.estimated_standard_cost || 0).toFixed(4)} standard cost)
                         </span>
                       </div>
                     </div>
@@ -342,11 +273,11 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   <div className="flex items-center gap-2.5">
                     <div className="w-4 h-4 border-2 border-indigo-400/30 border-t-indigo-400 rounded-full animate-spin" />
                     <span className="text-xs font-semibold text-white tracking-wide">
-                      ModelFlow is evaluating task complexity and routing...
+                      Routing to optimal model & reducing costs...
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    Analyzing latency, cost, and capability requirements to select the optimal model.
+                    Selecting the best free AI provider for your prompt.
                   </p>
                 </div>
               </div>
