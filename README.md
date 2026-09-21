@@ -92,9 +92,17 @@ graph TD
 - Git
 - *(Optional)* Docker & Docker Compose
 
+### 🎯 1-Click Launch (Windows)
+
+Double-click **`start.bat`** in the project directory or double-click the **ModelFlow** desktop shortcut:
+- Automatically detects Docker (or falls back seamlessly to Python + Node).
+- Initializes configuration and seeds model benchmarks.
+- Opens **`http://localhost:5173`** directly in your default browser.
+- To stop all services anytime, double-click **`stop.bat`**.
+
 ---
 
-### Option 1: Running with Docker Compose (Recommended)
+### Option 1: Running with Docker Compose (Multi-Container)
 
 Start the entire stack (PostgreSQL, Redis, Backend, Frontend) with a single command:
 
