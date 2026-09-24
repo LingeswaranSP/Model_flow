@@ -7,6 +7,7 @@ class RouteRequest(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=10000, description="The user task or prompt to route")
     force_provider: Optional[str] = Field(None, description="Optional override to force a specific provider (for testing/demo)")
     simulate_failure: Optional[bool] = Field(False, description="Simulate primary provider failure to demonstrate automatic fallback")
+    conversation_id: Optional[str] = Field(None, description="Active conversation session ID to append this message to")
 
 
 class TaskAnalysis(BaseModel):
@@ -38,6 +39,7 @@ class CandidateEvaluation(BaseModel):
 
 class RouteResponse(BaseModel):
     request_id: str
+    conversation_id: Optional[str] = None
     prompt: str
     response: str
     task_analysis: TaskAnalysis

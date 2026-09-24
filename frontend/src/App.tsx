@@ -16,8 +16,18 @@ import {
   getRequests,
   deleteRequest,
   updateRequestPrompt,
+  getConversations,
+  getConversationById,
+  updateConversationTitle,
+  deleteConversation,
 } from './services/api';
-import { RouteResponse, ProviderStatus, AnalyticsOverview, RequestHistoryItem } from './types';
+import {
+  RouteResponse,
+  ProviderStatus,
+  AnalyticsOverview,
+  RequestHistoryItem,
+  ConversationSummary,
+} from './types';
 
 const AppContent: React.FC = () => {
   const { user } = useAuth();
@@ -29,6 +39,7 @@ const AppContent: React.FC = () => {
 
   // Chat & Conversation State
   const [conversation, setConversation] = useState<RouteResponse[]>([]);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [conversationTitle, setConversationTitle] = useState('New Chat');
   const [currentPendingPrompt, setCurrentPendingPrompt] = useState<string | null>(null);
@@ -84,14 +95,16 @@ const AppContent: React.FC = () => {
 
   const loadData = async () => {
     try {
-      const [provData, analyticsData, historyData] = await Promise.all([
+      const [provData, analyticsData, historyData, convData] = await Promise.all([
         getProviderStatus().catch(() => ({ providers: [], default_provider: 'mock' })),
         getAnalytics().catch(() => null),
         getRequests(30, 0).catch(() => ({ items: [], count: 0 })),
+        getConversations().catch(() => ({ items: [], total: 0 })),
       ]);
       setProviders(provData.providers);
       setAnalytics(analyticsData);
       setHistory(historyData.items);
+      setConversations(convData.items);
     } catch (err) {
       console.error('Failed to load initial data:', err);
     }
@@ -113,6 +126,7 @@ const AppContent: React.FC = () => {
   }, []);
 
   // Handle Send Prompt
+  // Handle Send Prompt
   const handleSendPrompt = async (prompt: string, forceProv?: string, simFail?: boolean) => {
     setCurrentPendingPrompt(prompt);
     setIsLoading(true);
@@ -128,18 +142,23 @@ const AppContent: React.FC = () => {
       const result = await routeTask(
         prompt,
         forceProv !== undefined ? forceProv : routingMode || undefined,
-        simFail !== undefined ? simFail : simulateFailure
+        simFail !== undefined ? simFail : simulateFailure,
+        activeConversationId || undefined
       );
 
       setConversation((prev) => [...prev, result]);
-      setActiveConversationId(result.request_id || Date.now().toString());
+      if (result.conversation_id) {
+        setActiveConversationId(result.conversation_id);
+      }
       setLastFailedPrompt(null);
 
-      // Refresh telemetry in background
-      const [updatedAnalytics, updatedHistory] = await Promise.all([
+      // Refresh conversations, telemetry, and audit history in background
+      const [convData, updatedAnalytics, updatedHistory] = await Promise.all([
+        getConversations().catch(() => ({ items: [], total: 0 })),
         getAnalytics().catch(() => null),
         getRequests(30, 0).catch(() => ({ items: [], count: 0 })),
       ]);
+      setConversations(convData.items);
       setAnalytics(updatedAnalytics);
       setHistory(updatedHistory.items);
     } catch (err: any) {
@@ -172,9 +191,30 @@ const AppContent: React.FC = () => {
     setActiveTab('chat');
   };
 
+  const handleSelectConversation = async (item: ConversationSummary) => {
+    try {
+      setIsLoading(true);
+      const detail = await getConversationById(item.id);
+      setActiveConversationId(detail.id);
+      setConversationTitle(detail.title || 'Conversation');
+      setConversation(detail.turns || []);
+      setCurrentPendingPrompt(null);
+      setError(null);
+      setActiveTab('chat');
+    } catch (err) {
+      console.error('Failed to load conversation turns:', err);
+      setActiveConversationId(item.id);
+      setConversationTitle(item.title || 'Conversation');
+      setActiveTab('chat');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleSelectRecent = (item: RequestHistoryItem) => {
     const constructedTurn: RouteResponse = {
       request_id: item.id,
+      conversation_id: (item as any).conversation_id || item.id,
       prompt: item.prompt,
       response: item.response || '',
       task_analysis: {
@@ -208,7 +248,7 @@ const AppContent: React.FC = () => {
     };
 
     setConversation([constructedTurn]);
-    setActiveConversationId(item.id);
+    setActiveConversationId((item as any).conversation_id || item.id);
     setConversationTitle(
       item.prompt.length > 36 ? item.prompt.substring(0, 36) + '...' : item.prompt
     );
@@ -218,6 +258,9 @@ const AppContent: React.FC = () => {
   };
 
   const handleRenameConversation = async (id: string, newTitle: string) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c))
+    );
     setHistory((prev) =>
       prev.map((c) => (c.id === id ? { ...c, prompt: newTitle } : c))
     );
@@ -225,7 +268,7 @@ const AppContent: React.FC = () => {
       setConversationTitle(newTitle);
     }
     try {
-      await updateRequestPrompt(id, newTitle);
+      await updateConversationTitle(id, newTitle);
       addToast('Conversation renamed', 'success');
     } catch {
       addToast('Failed to sync rename with server', 'error');
@@ -233,12 +276,13 @@ const AppContent: React.FC = () => {
   };
 
   const handleDeleteConversation = async (id: string) => {
+    setConversations((prev) => prev.filter((c) => c.id !== id));
     setHistory((prev) => prev.filter((c) => c.id !== id));
     if (activeConversationId === id) {
       handleNewChat();
     }
     try {
-      await deleteRequest(id);
+      await deleteConversation(id);
       addToast('Conversation deleted', 'info');
     } catch {
       addToast('Failed to delete on server', 'error');
@@ -268,9 +312,9 @@ const AppContent: React.FC = () => {
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
         onNewChat={handleNewChat}
-        conversations={history}
+        conversations={conversations}
         activeConversationId={activeConversationId}
-        onSelectConversation={handleSelectRecent}
+        onSelectConversation={handleSelectConversation}
         onRenameConversation={handleRenameConversation}
         onDeleteConversation={handleDeleteConversation}
         onOpenSettings={() => setSettingsOpen(true)}

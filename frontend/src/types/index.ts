@@ -27,6 +27,7 @@ export interface CandidateEvaluation {
 
 export interface RouteResponse {
   request_id: string;
+  conversation_id?: string;
   prompt: string;
   response: string;
   task_analysis: TaskAnalysis;
@@ -135,4 +136,28 @@ export interface AuthResponse {
   access_token: string;
   token_type: string;
   user: User;
+}
+
+export interface ConversationSummary {
+  id: string;
+  user_id?: string | null;
+  title: string;
+  message_count?: number;
+  last_prompt?: string | null;
+  last_response?: string | null;
+  actual_model?: string | null;
+  actual_provider?: string | null;
+  created_at: string;
+  updated_at: string;
+  // Fallbacks for Sidebar components
+  prompt?: string;
+}
+
+export interface ConversationDetail {
+  id: string;
+  user_id?: string | null;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  turns: RouteResponse[];
 }

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from backend.app.schemas.routing import RouteRequest, RouteResponse, TaskAnalysis, CandidateEvaluation
 from backend.app.models.model_registry import ModelRecord
 from backend.app.models.routing_request import RoutingRequestRecord
+from backend.app.models.conversation import ConversationRecord
 from backend.app.services.task_analyzer import task_analyzer
 from backend.app.services.routing_engine import routing_engine
 from backend.app.providers.registry import provider_registry
@@ -36,6 +37,53 @@ class RoutingOrchestrator:
         db: AsyncSession,
         user_id: Optional[str] = None,
     ) -> RouteResponse:
+        # 0. Resolve Conversation Session & Multi-turn Context
+        conversation_id = request_in.conversation_id
+        chat_context_messages = []
+
+        if conversation_id:
+            conv_res = await db.execute(
+                select(ConversationRecord).where(ConversationRecord.id == conversation_id)
+            )
+            conv_record = conv_res.scalar_one_or_none()
+            if conv_record:
+                conv_record.updated_at = datetime.utcnow()
+                # Load prior turns for conversational context (last 6 turns for prompt window)
+                turns_res = await db.execute(
+                    select(RoutingRequestRecord)
+                    .where(RoutingRequestRecord.conversation_id == conversation_id)
+                    .order_by(RoutingRequestRecord.created_at.asc())
+                )
+                prior_turns = turns_res.scalars().all()
+                for pt in prior_turns[-6:]:
+                    if pt.prompt:
+                        chat_context_messages.append({"role": "user", "content": pt.prompt})
+                    if pt.response:
+                        chat_context_messages.append({"role": "assistant", "content": pt.response})
+            else:
+                conv_title = request_in.prompt[:60].strip() or "New Chat"
+                conv_record = ConversationRecord(
+                    id=conversation_id,
+                    user_id=user_id,
+                    title=conv_title,
+                    created_at=datetime.utcnow(),
+                    updated_at=datetime.utcnow()
+                )
+                db.add(conv_record)
+        else:
+            conversation_id = str(uuid.uuid4())
+            conv_title = request_in.prompt[:60].strip() or "New Chat"
+            conv_record = ConversationRecord(
+                id=conversation_id,
+                user_id=user_id,
+                title=conv_title,
+                created_at=datetime.utcnow(),
+                updated_at=datetime.utcnow()
+            )
+            db.add(conv_record)
+
+        chat_context_messages.append({"role": "user", "content": request_in.prompt})
+
         # 1. Analyze Task
         analysis: TaskAnalysis = task_analyzer.analyze(request_in.prompt)
 
@@ -91,7 +139,8 @@ class RoutingOrchestrator:
                 provider_resp = await provider_inst.generate(
                     prompt=request_in.prompt,
                     model=model_to_try.model_name,
-                    simulate_failure=should_simulate_fail
+                    simulate_failure=should_simulate_fail,
+                    messages=chat_context_messages
                 )
                 actual_provider_name = model_to_try.provider
                 actual_model_name = provider_resp.model if provider_resp and provider_resp.model else model_to_try.model_name
@@ -110,7 +159,8 @@ class RoutingOrchestrator:
             provider_resp = await mock_provider.generate(
                 prompt=request_in.prompt,
                 model="mock-balanced-1",
-                simulate_failure=False
+                simulate_failure=False,
+                messages=chat_context_messages
             )
             fallback_used = True
             actual_provider_name = "mock"
@@ -138,6 +188,7 @@ class RoutingOrchestrator:
         # 6. Persist to Database
         db_record = RoutingRequestRecord(
             id=request_id,
+            conversation_id=conversation_id,
             user_id=user_id,
             prompt=request_in.prompt,
             response=provider_resp.text,
@@ -169,6 +220,7 @@ class RoutingOrchestrator:
         # 7. Construct Response
         return RouteResponse(
             request_id=request_id,
+            conversation_id=conversation_id,
             prompt=request_in.prompt,
             response=provider_resp.text,
             task_analysis=analysis,

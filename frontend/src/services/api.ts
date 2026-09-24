@@ -7,6 +7,8 @@ import {
   RequestHistoryItem,
   User,
   AuthResponse,
+  ConversationSummary,
+  ConversationDetail,
 } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL
@@ -96,7 +98,8 @@ export async function getCurrentUser(): Promise<User | null> {
 export async function routeTask(
   prompt: string,
   forceProvider?: string,
-  simulateFailure?: boolean
+  simulateFailure?: boolean,
+  conversationId?: string
 ): Promise<RouteResponse> {
   const response = await fetch(`${API_BASE}/route`, {
     method: 'POST',
@@ -105,6 +108,7 @@ export async function routeTask(
       prompt,
       force_provider: forceProvider || null,
       simulate_failure: Boolean(simulateFailure),
+      conversation_id: conversationId || null,
     }),
   });
 
@@ -189,6 +193,36 @@ export async function updateRequestPrompt(id: string, prompt: string): Promise<{
   });
   if (!response.ok) throw new Error('Failed to update request title');
   return response.json();
+}
+
+export async function getConversations(): Promise<{ items: ConversationSummary[]; total: number }> {
+  const response = await fetch(`${API_BASE}/conversations`, { headers: getHeaders() });
+  if (!response.ok) throw new Error('Failed to fetch conversations');
+  return response.json();
+}
+
+export async function getConversationById(id: string): Promise<ConversationDetail> {
+  const response = await fetch(`${API_BASE}/conversations/${id}`, { headers: getHeaders() });
+  if (!response.ok) throw new Error('Failed to fetch conversation details');
+  return response.json();
+}
+
+export async function updateConversationTitle(id: string, title: string): Promise<{ id: string; title: string }> {
+  const response = await fetch(`${API_BASE}/conversations/${id}`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify({ title }),
+  });
+  if (!response.ok) throw new Error('Failed to rename conversation');
+  return response.json();
+}
+
+export async function deleteConversation(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/conversations/${id}`, {
+    method: 'DELETE',
+    headers: getHeaders(),
+  });
+  if (!response.ok) throw new Error('Failed to delete conversation');
 }
 
 export async function checkHealth(): Promise<any> {

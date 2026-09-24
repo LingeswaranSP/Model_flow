@@ -74,13 +74,15 @@ class GroqProvider(ModelProvider):
         response = None
         models_to_try = [target_model, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
 
+        chat_messages = kwargs.get("messages")
+        if not chat_messages:
+            chat_messages = [{"role": "user", "content": prompt}]
+
         async with httpx.AsyncClient(timeout=30.0) as client:
             for m in dict.fromkeys(models_to_try):
                 payload = {
                     "model": m,
-                    "messages": [
-                        {"role": "user", "content": prompt}
-                    ],
+                    "messages": chat_messages,
                     "temperature": 0.7,
                     "max_tokens": 2048
                 }

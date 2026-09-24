@@ -29,7 +29,28 @@ async def lifespan(app: FastAPI):
             await conn.execute(text("ALTER TABLE requests ADD COLUMN user_id VARCHAR"))
             await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_requests_user_id ON requests(user_id)"))
         except Exception:
-            pass  # Column already exists or table freshly created
+            pass
+        try:
+            await conn.execute(text("ALTER TABLE requests ADD COLUMN conversation_id VARCHAR"))
+            await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_requests_conversation_id ON requests(conversation_id)"))
+        except Exception:
+            pass
+        try:
+            # Backfill any legacy requests missing conversation_id
+            res = await conn.execute(text("SELECT id, user_id, prompt, created_at FROM requests WHERE conversation_id IS NULL"))
+            orphans = res.fetchall()
+            for r_id, u_id, p_text, c_time in orphans:
+                title = (p_text or "Conversation")[:60]
+                await conn.execute(
+                    text("INSERT OR IGNORE INTO conversations (id, user_id, title, created_at, updated_at) VALUES (:id, :uid, :title, :time, :time)"),
+                    {"id": r_id, "uid": u_id, "title": title, "time": c_time or "2026-01-01 00:00:00"}
+                )
+                await conn.execute(
+                    text("UPDATE requests SET conversation_id = :id WHERE id = :id"),
+                    {"id": r_id}
+                )
+        except Exception as e:
+            logger.debug(f"Migration note: {e}")
 
     async with AsyncSessionLocal() as session:
         await seed_initial_models(session)

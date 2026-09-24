@@ -15,7 +15,7 @@ import {
 import { NewChatButton } from './NewChatButton';
 import { SearchConversations } from './SearchConversations';
 import { ConversationItem } from './ConversationItem';
-import { RequestHistoryItem, ProviderStatus } from '../../types';
+import { RequestHistoryItem, ProviderStatus, ConversationSummary } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 
 export interface ProjectOption {
@@ -28,9 +28,9 @@ export interface SidebarProps {
   isOpen: boolean;
   onToggle: () => void;
   onNewChat: () => void;
-  conversations: RequestHistoryItem[];
+  conversations: (ConversationSummary | RequestHistoryItem)[];
   activeConversationId: string | null;
-  onSelectConversation: (item: RequestHistoryItem) => void;
+  onSelectConversation: (item: any) => void;
   onRenameConversation: (id: string, newTitle: string) => void;
   onDeleteConversation: (id: string) => void;
   onOpenSettings: () => void;
@@ -66,8 +66,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { user, isAuthenticated, logout, openAuthModal } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredConversations = conversations.filter((c) =>
-    (c.prompt || '').toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredConversations = conversations.filter((c: any) =>
+    (c.title || c.prompt || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -179,11 +179,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {searchQuery ? 'No matching chats' : 'No conversations yet'}
                 </div>
               ) : (
-                filteredConversations.map((item) => (
+                filteredConversations.map((item: any) => (
                   <ConversationItem
                     key={item.id}
                     id={item.id}
-                    title={item.prompt || 'Untitled chat'}
+                    title={item.title || item.prompt || 'Untitled chat'}
                     isActive={activeConversationId === item.id}
                     onSelect={() => onSelectConversation(item)}
                     onRename={onRenameConversation}
