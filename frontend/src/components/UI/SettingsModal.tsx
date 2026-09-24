@@ -313,6 +313,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </Button>
                   </div>
                 </div>
+
+                {/* Ollama Local Pre-trained Models */}
+                <div className="p-3 rounded-sm bg-[var(--surface-secondary)] border border-[var(--border-subtle)] space-y-2">
+                  <div className="flex items-center justify-between text-[12.5px]">
+                    <span className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+                      Ollama (Zero-Key Local Models)
+                    </span>
+                    <a
+                      href="https://ollama.ai"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] text-[var(--accent-primary)] hover:underline flex items-center gap-1"
+                    >
+                      Download Ollama <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                  <p className="text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
+                    Runs open-source pre-trained models (Llama 3.2, Mistral, Qwen 2.5) on your PC with zero accounts or API keys required. Start with: <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono text-[10.5px]">ollama run llama3.2</code>
+                  </p>
+                </div>
               </div>
             </div>
           )}

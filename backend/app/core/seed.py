@@ -163,17 +163,49 @@ def get_initial_models() -> List[ModelRecord]:
             score_type="Prototype benchmark",
             description="State-of-the-art open code model with specialized coding and math reasoning."
         ),
+
+        # --- Ollama Local Pre-trained Models (Zero Key) ---
+        ModelRecord(
+            id="ollama-llama-3.2",
+            name="Ollama Llama 3.2 (Local Pre-trained)",
+            provider="ollama",
+            model_name="llama3.2",
+            quality_score=0.85,
+            speed_score=0.92,
+            cost_score=1.0,
+            capabilities=["general", "coding", "summarization", "reasoning"],
+            is_active=True,
+            score_type="Prototype benchmark",
+            description="Locally running pre-trained Llama 3.2 via Ollama on your computer with 0 API keys."
+        ),
+        ModelRecord(
+            id="ollama-mistral-7b",
+            name="Ollama Mistral 7B (Local Pre-trained)",
+            provider="ollama",
+            model_name="mistral",
+            quality_score=0.86,
+            speed_score=0.88,
+            cost_score=1.0,
+            capabilities=["general", "coding", "reasoning"],
+            is_active=True,
+            score_type="Prototype benchmark",
+            description="Locally running pre-trained Mistral 7B via Ollama with full privacy and zero costs."
+        ),
     ]
 
 
 async def seed_initial_models(db: AsyncSession) -> None:
-    """Seeds default models if table is empty"""
-    result = await db.execute(select(ModelRecord))
-    existing = result.scalars().first()
-    if existing is None:
-        logger.info("Seeding initial model registry...")
-        models = get_initial_models()
-        for m in models:
+    """Seeds default models and ensures all catalog models are present in database."""
+    result = await db.execute(select(ModelRecord.id))
+    existing_ids = set(result.scalars().all())
+
+    models = get_initial_models()
+    added_count = 0
+    for m in models:
+        if m.id not in existing_ids:
             db.add(m)
+            added_count += 1
+
+    if added_count > 0:
         await db.commit()
-        logger.info(f"Successfully seeded {len(models)} models.")
+        logger.info(f"Successfully seeded {added_count} new models into registry.")

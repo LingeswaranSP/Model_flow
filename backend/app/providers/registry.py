@@ -5,6 +5,7 @@ from backend.app.providers.mock_provider import MockProvider
 from backend.app.providers.gemini_provider import GeminiProvider
 from backend.app.providers.groq_provider import GroqProvider
 from backend.app.providers.openrouter_provider import OpenRouterProvider
+from backend.app.providers.ollama_provider import OllamaProvider
 from backend.app.schemas.provider import ProviderStatus, ProvidersStatusResponse
 
 
@@ -17,6 +18,7 @@ class ProviderRegistry:
     def __init__(self):
         self._providers: Dict[str, ModelProvider] = {
             "mock": MockProvider(),
+            "ollama": OllamaProvider(),
             "gemini": GeminiProvider(),
             "groq": GroqProvider(),
             "openrouter": OpenRouterProvider(),
@@ -52,6 +54,13 @@ class ProviderRegistry:
                 "free_tier_details": "Zero configuration required. Always available offline.",
                 "doc_url": "https://github.com",
                 "is_always_available": True,
+            },
+            "ollama": {
+                "display_name": "Ollama (Local Pre-trained)",
+                "models": ["llama3.2", "llama3.1", "mistral", "gemma2", "qwen2.5"],
+                "free_tier_details": "Runs 100% free locally on your computer with zero API keys.",
+                "doc_url": "https://ollama.ai",
+                "is_always_available": False,
             },
             "gemini": {
                 "display_name": "Google Gemini API",
