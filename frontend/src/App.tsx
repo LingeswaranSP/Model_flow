@@ -7,10 +7,12 @@ import { RequestHistory } from './components/RequestHistory';
 import { ProviderStatusGrid } from './components/ProviderStatusGrid';
 import { SettingsModal } from './components/UI/SettingsModal';
 import { Toast, ToastItem } from './components/UI/Toast';
+import { AuthModal } from './components/Auth/AuthModal';
+import { AuthProvider } from './context/AuthContext';
 import { routeTask, getProviderStatus, getAnalytics, getRequests } from './services/api';
 import { RouteResponse, ProviderStatus, AnalyticsOverview, RequestHistoryItem } from './types';
 
-export const App: React.FC = () => {
+const AppContent: React.FC = () => {
   // Navigation & View
   const [activeTab, setActiveTab] = useState<'chat' | 'analytics' | 'history' | 'providers'>('chat');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -325,6 +327,17 @@ export const App: React.FC = () => {
         simulateFailure={simulateFailure}
         onToggleSimulateFailure={setSimulateFailure}
       />
+
+      {/* USER LOGIN & REGISTRATION AUTH MODAL */}
+      <AuthModal onSuccessToast={(msg) => addToast(msg, 'success')} />
     </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 };

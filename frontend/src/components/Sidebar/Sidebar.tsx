@@ -9,11 +9,14 @@ import {
   History,
   Server,
   Zap,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import { NewChatButton } from './NewChatButton';
 import { SearchConversations } from './SearchConversations';
 import { ConversationItem } from './ConversationItem';
 import { RequestHistoryItem, ProviderStatus } from '../../types';
+import { useAuth } from '../../context/AuthContext';
 
 export interface ProjectOption {
   id: string;
@@ -60,6 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenHistory,
   onOpenProviders,
 }) => {
+  const { user, isAuthenticated, logout, openAuthModal } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredConversations = conversations.filter((c) =>
@@ -237,17 +241,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>Settings</span>
           </button>
 
-          <div className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-sm text-[12.5px] text-[var(--text-primary)]">
-            <div className="w-6 h-6 rounded-full bg-[var(--surface-active)] border border-[var(--border-default)] flex items-center justify-center text-[11px] font-semibold text-[var(--accent-primary)] shrink-0">
-              MF
+          {isAuthenticated && user ? (
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-sm text-[12.5px] bg-[var(--surface-primary)] border border-[var(--border-subtle)] group">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-6 h-6 rounded-full bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/30 flex items-center justify-center text-[10px] font-semibold text-[var(--accent-primary)] shrink-0">
+                  {user.name
+                    ? user.name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase()
+                    : 'U'}
+                </div>
+                <div className="flex-1 min-w-0 leading-tight">
+                  <span className="truncate block font-medium text-[var(--text-primary)]">
+                    {user.name}
+                  </span>
+                  <span className="text-[10.5px] text-[var(--text-tertiary)] truncate block">
+                    {user.email}
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={logout}
+                className="p-1 rounded text-[var(--text-tertiary)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <div className="flex-1 min-w-0 leading-tight">
-              <span className="truncate block font-medium">Developer Account</span>
-              <span className="text-[11px] text-emerald-500 font-mono">
-                Free Tier Active
+          ) : (
+            <button
+              onClick={() => openAuthModal('login')}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-sm text-[12.5px] font-medium text-[var(--accent-primary)] bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/20 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign in / Register</span>
+              </div>
+              <span className="text-[10px] uppercase font-mono px-1 py-0.5 rounded bg-[var(--accent-primary)]/15 font-semibold">
+                Auth
               </span>
-            </div>
-          </div>
+            </button>
+          )}
         </div>
       </aside>
     </>
