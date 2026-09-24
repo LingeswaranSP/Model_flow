@@ -1,6 +1,6 @@
 import React from 'react';
 import { ProviderStatus } from '../types';
-import { ShieldCheck, ExternalLink, KeyRound, CheckCircle2, AlertTriangle, HelpCircle } from 'lucide-react';
+import { ShieldCheck, ExternalLink, KeyRound } from 'lucide-react';
 
 interface ProviderStatusGridProps {
   providers: ProviderStatus[];
@@ -10,11 +10,11 @@ export const ProviderStatusGrid: React.FC<ProviderStatusGridProps> = ({ provider
   return (
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
       <div>
-        <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-emerald-400" />
+        <h2 className="heading-section text-[var(--text-primary)] flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-emerald-500" />
           Free-Tier AI Provider Ecosystem
         </h2>
-        <p className="text-xs text-zinc-400">
+        <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
           Live connection status, active rate limits, and configuration status across free AI APIs.
         </p>
       </div>
@@ -27,57 +27,61 @@ export const ProviderStatusGrid: React.FC<ProviderStatusGridProps> = ({ provider
           return (
             <div
               key={p.name}
-              className="p-5 rounded-2xl bg-[#12121a] border border-[#222230] shadow-sm flex flex-col justify-between space-y-4 hover:border-[#2d2d40] transition-colors"
+              className="p-5 rounded-md bg-[var(--surface-primary)] border border-[var(--border-subtle)] shadow-subtle flex flex-col justify-between space-y-4 hover:border-[var(--border-default)] transition-colors"
             >
               <div className="space-y-3">
                 {/* Header */}
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-bold text-sm text-white">{p.display_name}</h3>
-                    <span className="text-[10px] text-zinc-500 font-mono uppercase">ID: {p.name}</span>
+                    <h3 className="font-bold text-[14px] text-[var(--text-primary)]">
+                      {p.display_name}
+                    </h3>
+                    <span className="text-[10.5px] text-[var(--text-tertiary)] font-mono uppercase">
+                      ID: {p.name}
+                    </span>
                   </div>
 
                   {p.is_always_available ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-500 border border-blue-500/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
                       Always Available
                     </span>
                   ) : isAvailable ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       Connected
                     </span>
                   ) : isRateLimited ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
                       Rate Limited
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700">
-                      <span className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-hover)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-tertiary)]" />
                       Not Configured
                     </span>
                   )}
                 </div>
 
                 {/* Free Tier Info */}
-                <div className="p-3 rounded-xl bg-[#0d0d12] border border-[#1e1e28] text-xs text-zinc-300 space-y-1">
-                  <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider block">
+                <div className="p-3 rounded-sm bg-[var(--surface-secondary)] border border-[var(--border-subtle)] text-[12px] text-[var(--text-secondary)] space-y-1">
+                  <span className="text-[10px] font-semibold text-[var(--text-tertiary)] uppercase tracking-wider block">
                     Free Tier Quota & Architecture
                   </span>
-                  <p className="leading-relaxed text-zinc-300">{p.free_tier_details}</p>
+                  <p className="leading-relaxed">{p.free_tier_details}</p>
                 </div>
 
                 {/* Supported Models */}
                 <div>
-                  <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider block mb-1.5">
+                  <span className="text-[10px] font-semibold text-[var(--text-tertiary)] uppercase tracking-wider block mb-1.5">
                     Supported Free Models
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {p.supported_models.map((m) => (
                       <span
                         key={m}
-                        className="px-2 py-0.5 rounded-lg text-[10px] font-mono bg-[#181824] text-zinc-300 border border-[#262638]"
+                        className="px-2 py-0.5 rounded text-[10.5px] font-mono bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
                       >
                         {m}
                       </span>
@@ -87,18 +91,22 @@ export const ProviderStatusGrid: React.FC<ProviderStatusGridProps> = ({ provider
               </div>
 
               {/* Footer */}
-              <div className="pt-3 border-t border-[#1e1e2a] flex items-center justify-between text-xs text-zinc-400">
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <KeyRound className="w-3.5 h-3.5 text-zinc-500" />
-                  <span>{p.is_configured ? 'API key active in .env' : 'Key missing (Mock fallback active)'}</span>
+              <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11.5px] text-[var(--text-secondary)]">
+                <div className="flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-[var(--text-tertiary)]" />
+                  <span>
+                    {p.is_configured
+                      ? 'API key active in server memory'
+                      : 'Key missing (Mock fallback active)'}
+                  </span>
                 </div>
                 <a
                   href={p.doc_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300 transition-colors font-medium text-[11px]"
+                  className="flex items-center gap-1 text-[var(--accent-primary)] hover:underline font-medium"
                 >
-                  Official Docs
+                  Docs
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>

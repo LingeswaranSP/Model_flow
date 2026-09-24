@@ -1,30 +1,67 @@
-import React, { useState, useEffect } from 'react';
-import { Sidebar } from './components/Sidebar';
-import { TopNavbar } from './components/TopNavbar';
-import { ChatCanvas } from './components/ChatCanvas';
+import React, { useState, useEffect, useRef } from 'react';
+import { Sidebar } from './components/Sidebar/Sidebar';
+import { TopBar } from './components/TopBar/TopBar';
+import { ChatContainer } from './components/Chat/ChatContainer';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { RequestHistory } from './components/RequestHistory';
 import { ProviderStatusGrid } from './components/ProviderStatusGrid';
-import { ConnectKeysModal } from './components/ConnectKeysModal';
+import { SettingsModal } from './components/UI/SettingsModal';
+import { Toast, ToastItem } from './components/UI/Toast';
 import { routeTask, getProviderStatus, getAnalytics, getRequests } from './services/api';
 import { RouteResponse, ProviderStatus, AnalyticsOverview, RequestHistoryItem } from './types';
-import { AlertCircle } from 'lucide-react';
 
 export const App: React.FC = () => {
+  // Navigation & View
   const [activeTab, setActiveTab] = useState<'chat' | 'analytics' | 'history' | 'providers'>('chat');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(true);
+
+  // Chat & Conversation State
   const [conversation, setConversation] = useState<RouteResponse[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [conversationTitle, setConversationTitle] = useState('New Chat');
   const [currentPendingPrompt, setCurrentPendingPrompt] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+
+  // Routing Controls
   const [routingMode, setRoutingMode] = useState('');
   const [simulateFailure, setSimulateFailure] = useState(false);
-  const [connectKeysOpen, setConnectKeysOpen] = useState(false);
 
+  // Telemetry & Backend Data
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsOverview | null>(null);
   const [history, setHistory] = useState<RequestHistoryItem[]>([]);
 
+  // Toast Notifications
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const addToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    const id = Date.now().toString();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3500);
+  };
+
+  const removeToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  // Sync theme with document element
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+  }, [isDarkMode]);
+
+  // Initial Data Load
   useEffect(() => {
     loadData();
   }, []);
@@ -44,20 +81,45 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleRunTask = async (prompt: string, forceProv?: string, simFail?: boolean) => {
+  // Keyboard Shortcuts (Ctrl/Cmd+N, Ctrl/Cmd+B)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        handleNewChat();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setSidebarOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Handle Send Prompt
+  const handleSendPrompt = async (prompt: string, forceProv?: string, simFail?: boolean) => {
     setCurrentPendingPrompt(prompt);
     setIsLoading(true);
     setError(null);
+    setLastFailedPrompt(prompt);
+
+    if (conversation.length === 0) {
+      const trimmedTitle = prompt.length > 36 ? prompt.substring(0, 36) + '...' : prompt;
+      setConversationTitle(trimmedTitle);
+    }
 
     try {
       const result = await routeTask(
         prompt,
-        forceProv || routingMode || undefined,
+        forceProv !== undefined ? forceProv : routingMode || undefined,
         simFail !== undefined ? simFail : simulateFailure
       );
+
       setConversation((prev) => [...prev, result]);
-      setCurrentPendingPrompt(null);
-      // Refresh background history and analytics
+      setActiveConversationId(result.request_id || Date.now().toString());
+      setLastFailedPrompt(null);
+
+      // Refresh telemetry in background
       const [updatedAnalytics, updatedHistory] = await Promise.all([
         getAnalytics().catch(() => null),
         getRequests(30, 0).catch(() => ({ items: [], count: 0 })),
@@ -65,16 +127,37 @@ export const App: React.FC = () => {
       setAnalytics(updatedAnalytics);
       setHistory(updatedHistory.items);
     } catch (err: any) {
-      setError(err.message || 'ModelFlow routing execution failed.');
+      const errMsg = err.message || 'Unable to generate a response.';
+      setError(errMsg);
     } finally {
       setIsLoading(false);
       setCurrentPendingPrompt(null);
     }
   };
 
+  const handleRetry = () => {
+    if (lastFailedPrompt) {
+      handleSendPrompt(lastFailedPrompt);
+    }
+  };
+
+  const handleStop = () => {
+    setIsLoading(false);
+    setCurrentPendingPrompt(null);
+    addToast('Generation stopped by user', 'info');
+  };
+
+  const handleNewChat = () => {
+    setConversation([]);
+    setActiveConversationId(null);
+    setConversationTitle('New Chat');
+    setCurrentPendingPrompt(null);
+    setError(null);
+    setActiveTab('chat');
+  };
+
   const handleSelectRecent = (item: RequestHistoryItem) => {
-    // Construct RouteResponse from history item
-    const constructedDecision: RouteResponse = {
+    const constructedTurn: RouteResponse = {
       request_id: item.id,
       prompt: item.prompt,
       response: item.response || '',
@@ -107,102 +190,140 @@ export const App: React.FC = () => {
       status: item.status,
       created_at: item.created_at,
     };
-    setConversation([constructedDecision]);
+
+    setConversation([constructedTurn]);
+    setActiveConversationId(item.id);
+    setConversationTitle(
+      item.prompt.length > 36 ? item.prompt.substring(0, 36) + '...' : item.prompt
+    );
     setCurrentPendingPrompt(null);
+    setError(null);
     setActiveTab('chat');
   };
 
-  const handleNewTask = () => {
-    setConversation([]);
-    setCurrentPendingPrompt(null);
-    setActiveTab('chat');
+  const handleRenameConversation = (id: string, newTitle: string) => {
+    setHistory((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, prompt: newTitle } : c))
+    );
+    if (activeConversationId === id) {
+      setConversationTitle(newTitle);
+    }
+    addToast('Conversation renamed', 'success');
+  };
+
+  const handleDeleteConversation = (id: string) => {
+    setHistory((prev) => prev.filter((c) => c.id !== id));
+    if (activeConversationId === id) {
+      handleNewChat();
+    }
+    addToast('Conversation deleted', 'info');
+  };
+
+  const handleShare = () => {
+    if (conversation.length === 0) {
+      addToast('No messages to share yet', 'info');
+      return;
+    }
+    const summary = conversation
+      .map((turn) => `User: ${turn.prompt}\n\nAssistant (${turn.actual_model}):\n${turn.response}`)
+      .join('\n\n---\n\n');
+
+    navigator.clipboard.writeText(summary);
+    addToast('Conversation transcript copied to clipboard', 'success');
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0b0f] text-[#ececf1] flex font-sans">
-      {/* Sidebar (Claude / ChatGPT style) */}
+    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex font-sans antialiased overflow-hidden select-text">
+      {/* Toast Notifications */}
+      <Toast toasts={toasts} onDismiss={removeToast} />
+
+      {/* SIDEBAR (~260px, collapsible, mobile drawer) */}
       <Sidebar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
         isOpen={sidebarOpen}
-        setIsOpen={setSidebarOpen}
-        onNewTask={handleNewTask}
-        recentRequests={history}
-        onSelectRecent={handleSelectRecent}
+        onToggle={() => setSidebarOpen(!sidebarOpen)}
+        onNewChat={handleNewChat}
+        conversations={history}
+        activeConversationId={activeConversationId}
+        onSelectConversation={handleSelectRecent}
+        onRenameConversation={handleRenameConversation}
+        onDeleteConversation={handleDeleteConversation}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenAnalytics={() => setActiveTab('analytics')}
+        onOpenHistory={() => setActiveTab('history')}
+        onOpenProviders={() => setActiveTab('providers')}
         providers={providers}
       />
 
-      {/* Main Workspace Canvas */}
+      {/* MAIN CONTENT WORKSPACE */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
-          sidebarOpen ? 'lg:pl-64' : 'lg:pl-16'
+        className={`flex-1 flex flex-col min-w-0 h-screen transition-all duration-200 ease-in-out ${
+          sidebarOpen ? 'lg:pl-[260px]' : 'lg:pl-0'
         }`}
       >
-        {/* Top Navbar */}
-        <TopNavbar
+        {/* TOP BAR */}
+        <TopBar
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+          projectName="ModelFlow"
+          conversationTitle={activeTab === 'chat' ? conversationTitle : activeTab.toUpperCase()}
+          onShare={handleShare}
           routingMode={routingMode}
           setRoutingMode={setRoutingMode}
-          simulateFailure={simulateFailure}
-          setSimulateFailure={setSimulateFailure}
-          onRefreshData={loadData}
-          onOpenConnectKeys={() => setConnectKeysOpen(true)}
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
         />
 
-        {/* Global Error Alert */}
-        {error && (
-          <div className="max-w-4xl mx-auto w-full px-4 mt-3">
-            <div className="bg-rose-950/60 border border-rose-500/40 rounded-xl p-3 text-rose-200 text-xs flex items-center justify-between shadow-sm">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                <span>{error}</span>
-              </div>
-              <button
-                onClick={() => setError(null)}
-                className="text-rose-400 hover:text-rose-200 underline font-medium"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Main Content Area */}
-        <main className="flex-1 flex flex-col overflow-y-auto">
+        {/* WORKSPACE CANVAS */}
+        <main className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
           {activeTab === 'chat' && (
-            <ChatCanvas
+            <ChatContainer
               conversation={conversation}
               isLoading={isLoading}
               currentPrompt={currentPendingPrompt}
-              onRunPrompt={(prompt) => handleRunTask(prompt, routingMode, simulateFailure)}
+              error={error}
+              onSend={handleSendPrompt}
+              onRetry={handleRetry}
+              onRegenerate={handleSendPrompt}
+              onStop={handleStop}
+              routingMode={routingMode}
+              setRoutingMode={setRoutingMode}
+              simulateFailure={simulateFailure}
+              setSimulateFailure={setSimulateFailure}
             />
           )}
 
           {activeTab === 'analytics' && (
-            <div className="pb-16 animate-in fade-in duration-200">
+            <div className="flex-1 overflow-y-auto pb-16 animate-in fade-in duration-150">
               <AnalyticsDashboard analytics={analytics} />
             </div>
           )}
 
           {activeTab === 'history' && (
-            <div className="pb-16 animate-in fade-in duration-200">
-              <RequestHistory items={history} onRefresh={loadData} />
+            <div className="flex-1 overflow-y-auto pb-16 animate-in fade-in duration-150">
+              <RequestHistory
+                items={history}
+                onRefresh={loadData}
+                onSelectPrompt={handleSelectRecent}
+              />
             </div>
           )}
 
           {activeTab === 'providers' && (
-            <div className="pb-16 animate-in fade-in duration-200">
+            <div className="flex-1 overflow-y-auto pb-16 animate-in fade-in duration-150">
               <ProviderStatusGrid providers={providers} />
             </div>
           )}
         </main>
       </div>
 
-      {/* Connect Real AI API Keys Modal */}
-      <ConnectKeysModal
-        isOpen={connectKeysOpen}
-        onClose={() => setConnectKeysOpen(false)}
+      {/* SETTINGS & API KEYS MODAL */}
+      <SettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
         onKeysUpdated={loadData}
+        simulateFailure={simulateFailure}
+        onToggleSimulateFailure={setSimulateFailure}
       />
     </div>
   );
