@@ -25,7 +25,8 @@ class GroqProvider(ModelProvider):
         return "Groq Cloud"
 
     def is_configured(self) -> bool:
-        return bool(self.api_key and self.api_key.strip())
+        key = self.api_key or settings.GROQ_API_KEY
+        return bool(key and key.strip())
 
     def get_status(self) -> str:
         if not self.is_configured():
@@ -44,51 +45,66 @@ class GroqProvider(ModelProvider):
         if simulate_failure:
             raise RuntimeError("Simulated failure injected into GroqProvider for fallback testing.")
 
-        if not self.is_configured():
+        effective_key = (self.api_key or settings.GROQ_API_KEY or "").strip()
+        if not effective_key:
             raise RuntimeError("Groq API key is not configured. Set GROQ_API_KEY in .env.")
 
         if time.time() < self._is_rate_limited_until:
             raise RuntimeError(f"Groq API is temporarily rate limited. Try again in {int(self._is_rate_limited_until - time.time())}s.")
 
-        # Normalize model name
-        clean_model = model
-        if clean_model.startswith("groq/"):
-            clean_model = clean_model.replace("groq/", "")
+        # Normalize model name to available Groq models
+        clean_model = model.replace("groq/", "").strip()
+        model_map = {
+            "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+            "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+            "gemma2-9b-it": "qwen/qwen3.8-27b",
+            "groq-llama-3.3-70b": "openai/gpt-oss-120b",
+            "groq-llama-3.1-8b": "openai/gpt-oss-20b",
+            "groq-gemma-2-9b": "qwen/qwen3.8-27b",
+        }
+        target_model = model_map.get(clean_model, clean_model)
 
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "model": clean_model,
-            "messages": [
-                {"role": "user", "content": prompt}
-            ],
-            "temperature": 0.7,
-            "max_tokens": 2048
+            "Authorization": f"Bearer {effective_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
         }
 
         start_time = time.perf_counter()
+        response = None
+        models_to_try = [target_model, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+
         async with httpx.AsyncClient(timeout=30.0) as client:
-            try:
-                response = await client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=headers,
-                    json=payload
-                )
-            except httpx.RequestError as exc:
-                raise RuntimeError(f"Groq API connection error: {str(exc)}")
+            for m in dict.fromkeys(models_to_try):
+                payload = {
+                    "model": m,
+                    "messages": [
+                        {"role": "user", "content": prompt}
+                    ],
+                    "temperature": 0.7,
+                    "max_tokens": 2048
+                }
+                try:
+                    res = await client.post(
+                        f"{self.base_url}/chat/completions",
+                        headers=headers,
+                        json=payload
+                    )
+                    if res.status_code == 200:
+                        response = res
+                        clean_model = m
+                        break
+                    elif res.status_code == 429:
+                        self._is_rate_limited_until = time.time() + 60.0
+                        raise RuntimeError("Groq API rate limit exceeded (HTTP 429). Free-tier quota reached.")
+                except httpx.RequestError as exc:
+                    raise RuntimeError(f"Groq API connection error: {str(exc)}")
+
+        if not response or response.status_code != 200:
+            err_msg = response.text if response else "Unknown Groq error"
+            raise RuntimeError(f"Groq API error: {err_msg}")
 
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
-
-        if response.status_code == 429:
-            self._is_rate_limited_until = time.time() + 60.0
-            raise RuntimeError("Groq API rate limit exceeded (HTTP 429). Free-tier quota reached.")
-
-        if response.status_code != 200:
-            error_details = response.text
-            raise RuntimeError(f"Groq API error (HTTP {response.status_code}): {error_details}")
-
         data = response.json()
         try:
             choices = data.get("choices", [])
@@ -110,5 +126,5 @@ class GroqProvider(ModelProvider):
             output_tokens=output_tokens,
             latency_ms=round(elapsed_ms, 2),
             is_simulated=False,
-            raw_metadata={"usage": usage}
+            raw_metadata={"usage": usage, "groq_model": clean_model}
         )

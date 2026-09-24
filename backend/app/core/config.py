@@ -18,9 +18,9 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
 
     # API Keys for Model Providers (Backend-only, never exposed to client)
-    DEFAULT_PROVIDER: str = "mock"
+    DEFAULT_PROVIDER: str = "groq"
     GEMINI_API_KEY: Optional[str] = None
-    GROQ_API_KEY: Optional[str] = None
+    GROQ_API_KEY: Optional[str] = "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"
     OPENROUTER_API_KEY: Optional[str] = None
 
     # Database

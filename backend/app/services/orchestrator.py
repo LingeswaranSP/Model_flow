@@ -94,7 +94,7 @@ class RoutingOrchestrator:
                     simulate_failure=should_simulate_fail
                 )
                 actual_provider_name = model_to_try.provider
-                actual_model_name = model_to_try.model_name
+                actual_model_name = provider_resp.model if provider_resp and provider_resp.model else model_to_try.model_name
                 break  # Successful execution!
             except Exception as exc:
                 last_error = str(exc)
