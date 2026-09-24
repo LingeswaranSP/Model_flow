@@ -4,14 +4,12 @@ import {
   Share2,
   Sun,
   Moon,
-  ShieldCheck,
   FolderKanban,
-  LogIn,
-  User as UserIcon,
+  ArrowLeft,
 } from 'lucide-react';
 import { ModelSelector } from './ModelSelector';
 import { IconButton } from '../UI/IconButton';
-import { useAuth } from '../../context/AuthContext';
+import { UserAccountMenu } from '../Auth/UserAccountMenu';
 
 export interface TopBarProps {
   onToggleSidebar: () => void;
@@ -22,6 +20,12 @@ export interface TopBarProps {
   setRoutingMode: (mode: string) => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
+  activeTab?: string;
+  onBackToChat?: () => void;
+  onOpenAnalytics?: () => void;
+  onOpenHistory?: () => void;
+  onOpenProviders?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -33,12 +37,17 @@ export const TopBar: React.FC<TopBarProps> = ({
   setRoutingMode,
   isDarkMode,
   onToggleDarkMode,
+  activeTab = 'chat',
+  onBackToChat,
+  onOpenAnalytics,
+  onOpenHistory,
+  onOpenProviders,
+  onOpenSettings,
 }) => {
-  const { user, isAuthenticated, openAuthModal } = useAuth();
 
   return (
     <header className="h-13 min-h-[52px] px-3 sm:px-4 bg-[var(--bg-primary)] border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 select-none transition-colors duration-150 sticky top-0 z-20">
-      {/* Left: Sidebar toggle + Project / Conversation Name */}
+      {/* Left: Sidebar toggle + Back button + Project / Conversation Name */}
       <div className="flex items-center gap-2.5 min-w-0">
         <IconButton
           size="sm"
@@ -49,6 +58,17 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <Menu className="w-4 h-4" />
         </IconButton>
+
+        {activeTab !== 'chat' && onBackToChat && (
+          <button
+            onClick={onBackToChat}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-[12px] font-medium bg-[var(--surface-hover)] hover:bg-[var(--surface-active)] text-[var(--accent-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer mr-1 shrink-0"
+            title="Return to Chat"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Back to Chat</span>
+          </button>
+        )}
 
         <div className="flex items-center gap-1.5 text-[13px] min-w-0">
           <span className="text-[var(--text-tertiary)] flex items-center gap-1 shrink-0 font-medium">
@@ -62,7 +82,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       </div>
 
-      {/* Right: Model Selector, Share, Theme Toggle, Auth */}
+      {/* Right: Model Selector, Share, Theme Toggle, Auth Popup */}
       <div className="flex items-center gap-1.5 sm:gap-2">
         {/* Model Selector */}
         <ModelSelector
@@ -92,24 +112,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </IconButton>
 
-        {/* User Account / Sign In Pill */}
-        {isAuthenticated && user ? (
-          <div
-            className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-full bg-[var(--surface-hover)] border border-[var(--border-subtle)] text-[12px] text-[var(--text-primary)]"
-            title={`Signed in as ${user.email}`}
-          >
-            <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            <span className="font-medium max-w-[90px] truncate">{user.name.split(' ')[0]}</span>
-          </div>
-        ) : (
-          <button
-            onClick={() => openAuthModal('login')}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-[12.5px] font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/10 border border-[var(--accent-primary)]/30 transition-colors"
-          >
-            <LogIn className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Sign In</span>
-          </button>
-        )}
+        {/* User Account / Tools Popup Menu */}
+        <UserAccountMenu
+          onOpenAnalytics={onOpenAnalytics || (() => {})}
+          onOpenHistory={onOpenHistory || (() => {})}
+          onOpenProviders={onOpenProviders || (() => {})}
+          onOpenSettings={onOpenSettings || (() => {})}
+          placement="bottom"
+          compact={true}
+        />
       </div>
     </header>
   );

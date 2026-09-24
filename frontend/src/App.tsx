@@ -340,6 +340,12 @@ const AppContent: React.FC = () => {
           setRoutingMode={setRoutingMode}
           isDarkMode={isDarkMode}
           onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
+          activeTab={activeTab}
+          onBackToChat={() => setActiveTab('chat')}
+          onOpenAnalytics={() => setActiveTab('analytics')}
+          onOpenHistory={() => setActiveTab('history')}
+          onOpenProviders={() => setActiveTab('providers')}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         {/* WORKSPACE CANVAS */}
