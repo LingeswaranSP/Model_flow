@@ -12,7 +12,7 @@ from sqlalchemy import select
 from backend.app.core.database import get_db
 from backend.app.models.user import UserRecord
 
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "modelflow-secure-jwt-auth-secret-key-2026")
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY") or os.environ.get("JWT_SECRET") or "modelflow-secure-jwt-auth-secret-key-2026"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 30
 
