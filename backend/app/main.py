@@ -23,37 +23,65 @@ logger = logging.getLogger("modelflow")
 async def lifespan(app: FastAPI):
     # Startup: Ensure tables exist and seed initial model registry
     logger.info("Initializing ModelFlow database tables...")
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        try:
-            await conn.execute(text("ALTER TABLE requests ADD COLUMN user_id VARCHAR"))
-            await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_requests_user_id ON requests(user_id)"))
-        except Exception:
-            pass
-        try:
-            await conn.execute(text("ALTER TABLE requests ADD COLUMN conversation_id VARCHAR"))
-            await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_requests_conversation_id ON requests(conversation_id)"))
-        except Exception:
-            pass
-        try:
-            # Backfill any legacy requests missing conversation_id
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    except Exception as e:
+        logger.warning(f"Metadata create_all notice: {e}")
+
+    is_pg = "postgresql" in str(engine.url)
+
+    if is_pg:
+        statements = [
+            "ALTER TABLE requests ADD COLUMN IF NOT EXISTS user_id VARCHAR",
+            "ALTER TABLE requests ADD COLUMN IF NOT EXISTS conversation_id VARCHAR",
+            "CREATE INDEX IF NOT EXISTS ix_requests_user_id ON requests(user_id)",
+            "CREATE INDEX IF NOT EXISTS ix_requests_conversation_id ON requests(conversation_id)",
+        ]
+        for stmt in statements:
+            try:
+                async with engine.begin() as conn:
+                    await conn.execute(text(stmt))
+            except Exception as e:
+                logger.debug(f"Migration statement notice: {e}")
+    else:
+        for stmt in [
+            "ALTER TABLE requests ADD COLUMN user_id VARCHAR",
+            "ALTER TABLE requests ADD COLUMN conversation_id VARCHAR",
+        ]:
+            try:
+                async with engine.begin() as conn:
+                    await conn.execute(text(stmt))
+            except Exception:
+                pass
+
+    try:
+        async with engine.begin() as conn:
             res = await conn.execute(text("SELECT id, user_id, prompt, created_at FROM requests WHERE conversation_id IS NULL"))
             orphans = res.fetchall()
             for r_id, u_id, p_text, c_time in orphans:
                 title = (p_text or "Conversation")[:60]
+                insert_stmt = (
+                    "INSERT INTO conversations (id, user_id, title, created_at, updated_at) VALUES (:id, :uid, :title, :time, :time) ON CONFLICT (id) DO NOTHING"
+                    if is_pg
+                    else "INSERT OR IGNORE INTO conversations (id, user_id, title, created_at, updated_at) VALUES (:id, :uid, :title, :time, :time)"
+                )
                 await conn.execute(
-                    text("INSERT OR IGNORE INTO conversations (id, user_id, title, created_at, updated_at) VALUES (:id, :uid, :title, :time, :time)"),
+                    text(insert_stmt),
                     {"id": r_id, "uid": u_id, "title": title, "time": c_time or "2026-01-01 00:00:00"}
                 )
                 await conn.execute(
                     text("UPDATE requests SET conversation_id = :id WHERE id = :id"),
                     {"id": r_id}
                 )
-        except Exception as e:
-            logger.debug(f"Migration note: {e}")
+    except Exception as e:
+        logger.debug(f"Migration note: {e}")
 
-    async with AsyncSessionLocal() as session:
-        await seed_initial_models(session)
+    try:
+        async with AsyncSessionLocal() as session:
+            await seed_initial_models(session)
+    except Exception as e:
+        logger.warning(f"Seed models notice: {e}")
 
     # Provider status summary on startup
     statuses = provider_registry.get_provider_statuses()

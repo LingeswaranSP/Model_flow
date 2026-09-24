@@ -9,6 +9,8 @@ from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
 
 logger = logging.getLogger(__name__)
 
+from sqlalchemy.pool import NullPool
+
 # Normalize database URL
 db_url = settings.DATABASE_URL
 connect_args = {}
@@ -35,15 +37,23 @@ elif db_url.startswith("postgresql://") or db_url.startswith("postgres://"):
     ssl_ctx.check_hostname = False
     ssl_ctx.verify_mode = ssl.CERT_NONE
     connect_args["ssl"] = ssl_ctx
+    # Critical for PgBouncer / Neon connection pooling: disable server-side prepared statement cache
+    connect_args["statement_cache_size"] = 0
+    connect_args["prepared_statement_cache_size"] = 0
 
-engine = create_async_engine(
-    db_url,
-    echo=False,
-    connect_args=connect_args,
-    pool_pre_ping=True,
-    pool_recycle=300,
-    future=True
-)
+engine_kwargs = {
+    "echo": False,
+    "connect_args": connect_args,
+    "future": True,
+}
+
+if "postgresql" in db_url:
+    # NullPool prevents stale cached connections when Neon suspends or PgBouncer rebalances
+    engine_kwargs["poolclass"] = NullPool
+else:
+    engine_kwargs["pool_pre_ping"] = True
+
+engine = create_async_engine(db_url, **engine_kwargs)
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
