@@ -1,21 +1,34 @@
 from collections import defaultdict
+from typing import Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from backend.app.core.database import get_db
 from backend.app.models.routing_request import RoutingRequestRecord
+from backend.app.models.user import UserRecord
+from backend.app.core.security import get_current_user
 from backend.app.schemas.analytics import AnalyticsOverview
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
 
 @router.get("", response_model=AnalyticsOverview)
-async def get_analytics(db: AsyncSession = Depends(get_db)):
+async def get_analytics(
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[UserRecord] = Depends(get_current_user),
+):
     """
     Computes aggregate metrics from actual request data in the database:
     Cost savings, average latency, complexity breakdowns, provider distribution, and timeline.
+    Scoped specifically to the authenticated user account or guest session.
     """
-    result = await db.execute(select(RoutingRequestRecord))
+    query = select(RoutingRequestRecord)
+    if current_user:
+        query = query.where(RoutingRequestRecord.user_id == current_user.id)
+    else:
+        query = query.where(RoutingRequestRecord.user_id.is_(None))
+
+    result = await db.execute(query)
     records = result.scalars().all()
 
     total_requests = len(records)

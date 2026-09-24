@@ -8,6 +8,7 @@ class RoutingRequestRecord(Base):
     __tablename__ = "requests"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
+    user_id = Column(String, nullable=True, index=True)
     prompt = Column(Text, nullable=False)
     response = Column(Text, nullable=True)
     task_type = Column(String, nullable=False, index=True)  # coding, reasoning, etc.

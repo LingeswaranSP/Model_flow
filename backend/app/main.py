@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from sqlalchemy import text
 from backend.app.core.config import settings
 from backend.app.core.database import engine, Base, AsyncSessionLocal
 from backend.app.core.seed import seed_initial_models
@@ -24,6 +25,11 @@ async def lifespan(app: FastAPI):
     logger.info("Initializing ModelFlow database tables...")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        try:
+            await conn.execute(text("ALTER TABLE requests ADD COLUMN user_id VARCHAR"))
+            await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_requests_user_id ON requests(user_id)"))
+        except Exception:
+            pass  # Column already exists or table freshly created
 
     async with AsyncSessionLocal() as session:
         await seed_initial_models(session)

@@ -1,11 +1,18 @@
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 from backend.app.core.database import get_db
 from backend.app.models.routing_request import RoutingRequestRecord
+from backend.app.models.user import UserRecord
+from backend.app.core.security import get_current_user
 
 router = APIRouter(prefix="/requests", tags=["Request History"])
+
+
+class UpdateRequestPrompt(BaseModel):
+    prompt: str
 
 
 @router.get("")
@@ -16,12 +23,20 @@ async def get_requests(
     complexity: Optional[str] = Query(None),
     provider: Optional[str] = Query(None),
     fallback_only: bool = Query(False),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[UserRecord] = Depends(get_current_user),
 ):
     """
     Returns historical routing requests with metrics, decisions, and outcomes.
+    Scoped strictly to the authenticated user account or guest session.
     """
     query = select(RoutingRequestRecord)
+
+    # Account-specific scoping:
+    if current_user:
+        query = query.where(RoutingRequestRecord.user_id == current_user.id)
+    else:
+        query = query.where(RoutingRequestRecord.user_id.is_(None))
 
     if task_type:
         query = query.where(RoutingRequestRecord.task_type == task_type.lower().strip())
@@ -77,10 +92,12 @@ async def get_requests(
 @router.get("/{request_id}")
 async def get_request_by_id(
     request_id: str,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[UserRecord] = Depends(get_current_user),
 ):
     """
     Returns detailed inspection data for an individual routing request.
+    Verifies ownership if request belongs to an authenticated user.
     """
     result = await db.execute(
         select(RoutingRequestRecord).where(RoutingRequestRecord.id == request_id)
@@ -91,6 +108,14 @@ async def get_request_by_id(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Request '{request_id}' not found."
         )
+
+    # Scoping check
+    if record.user_id:
+        if not current_user or current_user.id != record.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to access this chat."
+            )
 
     return {
         "id": record.id,
@@ -116,3 +141,67 @@ async def get_request_by_id(
         "candidate_evaluations": record.candidate_evaluations,
         "created_at": record.created_at.isoformat(),
     }
+
+
+@router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_request(
+    request_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[UserRecord] = Depends(get_current_user),
+):
+    """
+    Deletes a conversation from history. Verifies that user owns the chat.
+    """
+    result = await db.execute(
+        select(RoutingRequestRecord).where(RoutingRequestRecord.id == request_id)
+    )
+    record = result.scalars().first()
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Request '{request_id}' not found."
+        )
+
+    if record.user_id:
+        if not current_user or current_user.id != record.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to delete this chat."
+            )
+
+    await db.delete(record)
+    await db.commit()
+    return None
+
+
+@router.patch("/{request_id}")
+async def update_request_prompt(
+    request_id: str,
+    payload: UpdateRequestPrompt,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[UserRecord] = Depends(get_current_user),
+):
+    """
+    Renames a conversation title in history. Verifies ownership.
+    """
+    result = await db.execute(
+        select(RoutingRequestRecord).where(RoutingRequestRecord.id == request_id)
+    )
+    record = result.scalars().first()
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Request '{request_id}' not found."
+        )
+
+    if record.user_id:
+        if not current_user or current_user.id != record.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to rename this chat."
+            )
+
+    record.prompt = payload.prompt.strip()
+    await db.commit()
+    await db.refresh(record)
+    return {"id": record.id, "prompt": record.prompt}

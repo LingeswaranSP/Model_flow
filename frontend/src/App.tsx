@@ -8,11 +8,19 @@ import { ProviderStatusGrid } from './components/ProviderStatusGrid';
 import { SettingsModal } from './components/UI/SettingsModal';
 import { Toast, ToastItem } from './components/UI/Toast';
 import { AuthModal } from './components/Auth/AuthModal';
-import { AuthProvider } from './context/AuthContext';
-import { routeTask, getProviderStatus, getAnalytics, getRequests } from './services/api';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import {
+  routeTask,
+  getProviderStatus,
+  getAnalytics,
+  getRequests,
+  deleteRequest,
+  updateRequestPrompt,
+} from './services/api';
 import { RouteResponse, ProviderStatus, AnalyticsOverview, RequestHistoryItem } from './types';
 
 const AppContent: React.FC = () => {
+  const { user } = useAuth();
   // Navigation & View
   const [activeTab, setActiveTab] = useState<'chat' | 'analytics' | 'history' | 'providers'>('chat');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -63,10 +71,16 @@ const AppContent: React.FC = () => {
     }
   }, [isDarkMode]);
 
-  // Initial Data Load
+  // Account-specific data load: reload when active user changes
   useEffect(() => {
     loadData();
-  }, []);
+    // Clear active chat workspace on user switch
+    setConversation([]);
+    setActiveConversationId(null);
+    setConversationTitle('New Chat');
+    setCurrentPendingPrompt(null);
+    setError(null);
+  }, [user?.id]);
 
   const loadData = async () => {
     try {
@@ -203,22 +217,32 @@ const AppContent: React.FC = () => {
     setActiveTab('chat');
   };
 
-  const handleRenameConversation = (id: string, newTitle: string) => {
+  const handleRenameConversation = async (id: string, newTitle: string) => {
     setHistory((prev) =>
       prev.map((c) => (c.id === id ? { ...c, prompt: newTitle } : c))
     );
     if (activeConversationId === id) {
       setConversationTitle(newTitle);
     }
-    addToast('Conversation renamed', 'success');
+    try {
+      await updateRequestPrompt(id, newTitle);
+      addToast('Conversation renamed', 'success');
+    } catch {
+      addToast('Failed to sync rename with server', 'error');
+    }
   };
 
-  const handleDeleteConversation = (id: string) => {
+  const handleDeleteConversation = async (id: string) => {
     setHistory((prev) => prev.filter((c) => c.id !== id));
     if (activeConversationId === id) {
       handleNewChat();
     }
-    addToast('Conversation deleted', 'info');
+    try {
+      await deleteRequest(id);
+      addToast('Conversation deleted', 'info');
+    } catch {
+      addToast('Failed to delete on server', 'error');
+    }
   };
 
   const handleShare = () => {

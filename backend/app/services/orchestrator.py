@@ -33,7 +33,8 @@ class RoutingOrchestrator:
     async def execute_request(
         self,
         request_in: RouteRequest,
-        db: AsyncSession
+        db: AsyncSession,
+        user_id: Optional[str] = None,
     ) -> RouteResponse:
         # 1. Analyze Task
         analysis: TaskAnalysis = task_analyzer.analyze(request_in.prompt)
@@ -137,6 +138,7 @@ class RoutingOrchestrator:
         # 6. Persist to Database
         db_record = RoutingRequestRecord(
             id=request_id,
+            user_id=user_id,
             prompt=request_in.prompt,
             response=provider_resp.text,
             task_type=analysis.task_type,

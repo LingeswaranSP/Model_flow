@@ -173,6 +173,24 @@ export async function getRequestById(id: string): Promise<RequestHistoryItem> {
   return response.json();
 }
 
+export async function deleteRequest(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/requests/${id}`, {
+    method: 'DELETE',
+    headers: getHeaders(),
+  });
+  if (!response.ok) throw new Error('Failed to delete request');
+}
+
+export async function updateRequestPrompt(id: string, prompt: string): Promise<{ id: string; prompt: string }> {
+  const response = await fetch(`${API_BASE}/requests/${id}`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify({ prompt }),
+  });
+  if (!response.ok) throw new Error('Failed to update request title');
+  return response.json();
+}
+
 export async function checkHealth(): Promise<any> {
   const response = await fetch(`${API_BASE}/health`);
   return response.json();
