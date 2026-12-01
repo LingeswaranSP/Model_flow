@@ -5,25 +5,24 @@
 [![React](https://img.shields.io/badge/Frontend-React_19-61DAFB.svg)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/Language-TypeScript-3178C6.svg)](https://www.typescriptlang.org)
 [![TailwindCSS](https://img.shields.io/badge/Styling-Tailwind_CSS-38B2AC.svg)](https://tailwindcss.com)
-[![Tests](https://img.shields.io/badge/Tests-Pytest_Passing-success.svg)](#testing)
 
-> **"Don't use the most powerful AI for everything. Use the right AI for everything."**
+ModelFlow routes prompts to AI models by weighing task complexity, model capability, latency, and cost. The dashboard shows why a model was selected and lets you inspect conversation history, routing decisions, and usage metrics.
 
-**ModelFlow** is an intelligent AI model routing layer. Instead of defaulting every user prompt to an expensive, high-latency mega-model, ModelFlow dynamically analyzes task complexity, scores model capabilities, evaluates latency and cost tradeoffs, and routes the request to the optimal model — utilizing **free-tier and open-weight APIs** for accessible prototyping and zero-cost local development.
+Start with the built-in mock provider to explore routing and failover without API keys. Connect Gemini, Groq, or OpenRouter when you want to send requests to a live provider.
 
----
+[Quickstart](#quickstart) · [API reference](docs/api.md) · [Routing algorithm](docs/routing-algorithm.md)
 
-## 🚀 Key Features
+## Features
 
-* **Intelligent Task Analysis:** Evaluates prompt semantics, vocabulary, action verbs, and instruction depth to categorize tasks (Coding, Data Analysis, Reasoning, Summarization, etc.) and compute a continuous **Complexity Score** `[0.0 - 1.0]`.
-* **Multi-Objective Routing Engine:** Calculates a weighted composite score balancing Quality, Speed, Cost, and Capability alignment specifically tuned to task complexity.
-* **Explainable Routing Decisions:** Provides human-readable rationales explaining *why* a particular model was selected over alternatives.
-* **Zero-Config Mock Mode (Mandatory):** ModelFlow runs 100% out of the box with zero external API keys. It simulates different model capabilities, realistic latencies, and costs.
-* **Multi-Provider Free-Tier Support:** Seamlessly connects to free-tier APIs from **Google Gemini**, **Groq Cloud**, **OpenRouter**, and built-in **Mock Mode**.
-* **Automatic Fallback & Failover:** If an external API encounters a rate limit (HTTP 429), quota exhaustion, or outage, ModelFlow automatically falls back to alternative providers or Mock Mode without failing the user's request.
-* **Cost & Latency Observability:** Clearly distinguishes between `$0.00` free-tier usage and estimated standard commercial costs, reporting actual dollar savings against commercial LLM baselines.
-* **Analytics Observatory:** Live dashboards visualizing task complexity breakdowns, provider and model usage volumes, and average latency trends.
-* **Auditable Request History:** Filterable and searchable trace log with an inspector modal for full candidate score matrices.
+* **Task analysis** uses rules to categorize the prompt and estimate its complexity on a 0–1 scale.
+* **Model scoring** weighs response quality, speed, cost, and capability fit according to the estimated task complexity.
+* **Routing explanations** show why the engine selected a model.
+* **Mock mode** simulates model responses, latency, and cost without external API keys.
+* **Provider integrations** include Gemini, Groq, and OpenRouter. Available models and limits depend on each provider.
+* **Provider fallback** handles rate limits and provider outages by trying an alternative provider or the built-in mock provider.
+* **Cost and latency metrics** show observed latency and compare estimated costs against commercial baselines.
+* **Analytics** show task complexity, usage by provider and model, and latency trends.
+* **Request history** lets you search and filter past requests and inspect candidate scores.
 
 ---
 
@@ -35,7 +34,7 @@ graph TD
     
     subgraph "ModelFlow Core Pipeline"
         API --> TA[Task Analyzer]
-        TA -->|Domain, Complexity [0.0-1.0], Target Weights| RE[Routing Engine]
+        TA -->|Task category and complexity score| RE[Routing Engine]
         
         MR[(Model Registry)] -->|Candidate Benchmarks & Capabilities| RE
         RE -->|Multi-Objective Scoring & Winner Selection| ORCH[Routing Orchestrator]
@@ -50,7 +49,7 @@ graph TD
         GROQ -->|429 Rate Limit / Outage| FB[Fallback Handler]
         GEMINI -->|429 Rate Limit / Outage| FB
         OPENROUTER -->|429 Rate Limit / Outage| FB
-        FB -->|Guaranteed Fallback| MOCK[Mock Provider]
+        FB -->|Mock fallback| MOCK[Mock Provider]
     end
 
     subgraph "Observability & Database"
@@ -61,7 +60,7 @@ graph TD
         METRICS --> DB[(PostgreSQL / SQLite Database)]
     end
 
-    ORCH -->|Decision Rationale, Metrics & Response| User
+    ORCH -->|Response and routing rationale| User
 ```
 
 ---
@@ -84,124 +83,63 @@ graph TD
 
 ---
 
-## ⚡ Quickstart
+## Quickstart
 
-### Prerequisites
-- Python 3.11+
-- Node.js 18+ (Node 20+ recommended)
-- Git
-- *(Optional)* Docker & Docker Compose
+Clone the repository first.
 
-### 🎯 1-Click Launch (Windows)
+```shell
+git clone https://github.com/LingeswaranSP/Model_flow.git
+cd Model_flow
+```
 
-Double-click **`start.bat`** in the project directory or double-click the **ModelFlow** desktop shortcut:
-- Automatically detects Docker (or falls back seamlessly to Python + Node).
-- Initializes configuration and seeds model benchmarks.
-- Opens **`http://localhost:5173`** directly in your default browser.
-- To stop all services anytime, double-click **`stop.bat`**.
+### Docker Compose
 
----
+With Docker running, start the stack from the repository root. Compose starts the API, dashboard, PostgreSQL, and Redis.
 
-### Option 1: Running with Docker Compose (Multi-Container)
-
-Start the entire stack (PostgreSQL, Redis, Backend, Frontend) with a single command:
-
-```bash
-# 1. Clone repository
-git clone https://github.com/your-org/modelflow.git
-cd modelflow
-
-# 2. Configure environment
-cp .env.example .env
-
-# 3. Launch Docker Compose
+```shell
 docker compose up --build
 ```
 
-- **Frontend Dashboard:** [http://localhost:5173](http://localhost:5173)
-- **Backend API Docs (Swagger):** [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Backend Health Check:** [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+Open the [dashboard](http://localhost:5173) or [Swagger UI](http://localhost:8000/docs). Use `docker compose down` to stop the stack.
 
----
+### Local development
 
-### Option 2: Local Development (Without Docker)
+You need Python 3.11+ and Node.js 22 or newer. The example environment uses SQLite and the mock provider.
 
-ModelFlow works out of the box with SQLite if PostgreSQL is not installed locally.
+From the repository root, set up and start the API in PowerShell.
 
-#### 1. Backend Setup
-```bash
-# In project root
+```powershell
+Copy-Item .env.example .env
 python -m venv .venv
-
-# Activate virtual environment
-# Windows:
-.venv\Scripts\activate
-# Linux/macOS:
-source .venv/bin/activate
-
-# Install dependencies
-pip install -r backend/requirements.txt
-
-# Copy environment variables
-cp .env.example .env
-
-# Ensure tables and seed models exist
-python scripts/seed_db.py
-
-# Start FastAPI server
-uvicorn backend.app.main:app --reload --port 8000
+.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --port 8000
 ```
 
-#### 2. Frontend Setup (In a new terminal)
-```bash
+On macOS or Linux, use `cp .env.example .env` and `.venv/bin/python` in place of the PowerShell equivalents.
+
+Start the frontend in a second terminal from the repository root.
+
+```shell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+Open [localhost:5173](http://localhost:5173). Vite proxies `/api` requests to the backend on port 8000.
 
----
+### Windows launcher
 
-## 🔑 Free API Configuration (Optional)
+Run [start.bat](start.bat) from the repository root to launch the dashboard. It uses Docker when available. For the Python and Node.js fallback, install the frontend dependencies with `npm ci` in `frontend` before the first launch. Run [stop.bat](stop.bat) to stop the services.
 
-ModelFlow works **100% out of the box in Mock Mode without any API keys**. To connect live free-tier providers, configure the following in your `.env` file:
+## Optional provider configuration
 
-```env
-# Google AI Studio (Free Tier)
-# Get key: https://aistudio.google.com/
-GEMINI_API_KEY=your_gemini_api_key_here
+For live requests, copy [.env.example](.env.example) to `.env` if you have not already done so. Set `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY` for the providers you want to enable, and restart the backend. Keep `.env` out of version control.
 
-# Groq Cloud (Free Tier)
-# Get key: https://console.groq.com/keys
-GROQ_API_KEY=your_groq_api_key_here
+For a local demo without credentials, keep `DEFAULT_PROVIDER=mock` and leave the provider keys empty.
 
-# OpenRouter (Free Models)
-# Get key: https://openrouter.ai/keys
-OPENROUTER_API_KEY=your_openrouter_api_key_here
+## Try the routing playground
 
-# Default fallback provider
-DEFAULT_PROVIDER=mock
-```
-
-> **Security Guarantee:** API keys are read strictly by the backend server via `.env`. They are never passed to the browser or embedded into client-side bundles.
-
----
-
-## 🧪 Demo Scenarios
-
-ModelFlow includes 3 instant demo presets in the dashboard:
-
-| Scenario | Task Prompt | Detected Complexity | Expected Routing Decision |
-|---|---|---|---|
-| **Task 1** | `"What is 2 + 2?"` | **Low** (Score: ~0.15) | Prioritizes **Speed & Cost**. Routes to lightweight fast models (e.g. Groq `llama-3.1-8b-instant` or `mock-fast-1`). |
-| **Task 2** | `"Write a Python function that finds duplicate elements in a list."` | **Medium** (Score: ~0.58) | Balances **Quality & Speed**. Routes to coding-capable models (e.g. Gemini `gemini-1.5-flash` or `mock-balanced-1`). |
-| **Task 3** | `"Analyze this dataset, identify anomalies, explain possible causes, and provide recommendations."` | **High** (Score: ~0.85) | Prioritizes **High Quality & Reasoning**. Routes to flagship models (e.g. Groq `llama-3.3-70b-versatile` or `mock-expert-1`). |
-
-### Testing Provider Fallback in Real Time
-Check the **"Simulate Primary Failure"** checkbox in the playground. ModelFlow will simulate a primary provider outage and demonstrate automatic failover in the UI with a detailed `fallback_used: true` explanation banner.
-
----
+Compare a simple arithmetic question, a Python coding task, and a dataset analysis request. The routing rationale shows how the scoring priorities change with task complexity. Use **Simulate Primary Failure** in the playground to inspect the fallback behavior.
 
 ## 📊 API Documentation
 
@@ -211,7 +149,8 @@ Key endpoints:
 * `POST /api/v1/route`: Main routing pipeline.
 * `POST /api/v1/tasks/analyze`: Preview task complexity and requirements without model execution.
 * `GET  /api/v1/models`: List all active models in registry with benchmark scores.
-* `GET  /api/v1/requests`: Paginated request history log.
+* `GET /api/v1/conversations` — List conversations.
+* `GET /api/v1/requests` — List routed requests.
 * `GET  /api/v1/requests/{id}`: Detailed inspection of a specific routed request.
 * `GET  /api/v1/analytics`: Aggregate statistics (cost saved, average latency, complexity breakdown).
 * `GET  /api/v1/providers/status`: Live availability of Mock, Gemini, Groq, and OpenRouter.
@@ -233,7 +172,7 @@ ModelFlow includes a comprehensive automated test suite testing:
 
 Run the test suite:
 ```bash
-pytest backend/tests -v
+python -m pytest backend/tests -v
 ```
 
 ---
@@ -243,7 +182,7 @@ pytest backend/tests -v
 | Issue | Cause | Solution |
 |---|---|---|
 | **External provider shows "Not Configured"** | Missing API key in `.env` | Add the key to `.env` or run in Mock Mode. Mock Mode requires no keys. |
-| **Provider shows "Rate Limited"** | Free quota / RPM limit reached | ModelFlow automatically cools off for 60s and routes to fallback providers. |
+| **Provider shows "Rate Limited"** | The provider's request limit was reached | Check provider status and try again after the limit resets. ModelFlow can route to a fallback provider. |
 | **Database connection error** | PostgreSQL container not ready or invalid URL | SQLite works out of the box (`sqlite+aiosqlite:///./modelflow.db`). For PostgreSQL, check `docker compose ps`. |
 | **Frontend cannot reach backend** | Backend server not running or CORS blocked | Ensure backend is running on port 8000 and `CORS_ORIGINS` in `.env` includes `http://localhost:5173`. |
 | **Docker build fails** | Docker daemon is not running | Start Docker Desktop or run directly using Python and Vite locally. |
